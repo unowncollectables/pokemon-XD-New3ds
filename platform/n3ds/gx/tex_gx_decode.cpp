@@ -1,6 +1,6 @@
 #include "tex_gx_decode.h"
 
-#include "gx_bytes.h"
+#include "xd_bytes.h"
 
 namespace xd::tex {
 

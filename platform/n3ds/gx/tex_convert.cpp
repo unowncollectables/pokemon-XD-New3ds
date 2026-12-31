@@ -1,6 +1,6 @@
 #include "tex_convert.h"
 
-#include "gx_bytes.h"
+#include "xd_bytes.h"
 
 #include <cmath>
 #include <utility>

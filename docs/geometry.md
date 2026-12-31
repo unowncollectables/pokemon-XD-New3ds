@@ -153,7 +153,7 @@ which GX calls the PC port changes. PuebloCTR's GX decoder was not used.
 |---|---|---|
 | `platform/n3ds/gx/geo_hw.h` | Names for the hardware's register numbers and formats | Decompilation: `src/dolphin/gx/*`, `include/dolphin/gx/GXEnum.h`, `GSgfxM/gamecube.cpp` |
 | `geo_state.h` | The register state a draw depends on | same |
-| `gx_bytes.h` | Reading big-endian numbers, shared with the texture part | none |
+| `../compat/xd_bytes.h` | Reading big-endian numbers, shared by every part | none |
 | `geo_vertex.*` | Vertex layouts and number formats | Decompilation: `GXAttr.c`, `GSgfxM/vf.cpp`, `gamecube.cpp` |
 | `geo_cp.*` | Command stream reader, and a stand-in for the write-gather pipe | Decompilation: `GXGeometry.c`, `GXDisplayList.c`, `GXTransform.c`, `GSgfxM/dl.cpp`; PC port: how it marks host-order arrays |
 | `geo_mesh.*` | Primitives to indexed triangles, repeated vertices merged, bone slots | Decompilation: `baselib/pobj.cpp` |

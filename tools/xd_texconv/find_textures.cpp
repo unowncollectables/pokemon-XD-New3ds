@@ -1,6 +1,6 @@
 #include "find_textures.h"
 
-#include "gx_bytes.h"
+#include "xd_bytes.h"
 #include "tex_miss.h"
 
 #include <algorithm>

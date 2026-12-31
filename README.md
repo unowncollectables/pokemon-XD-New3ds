@@ -19,6 +19,7 @@ don't open issues asking for game files, and don't attach any.
 | `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
+| `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player and 3DS output | Tested on a PC, never heard on a 3DS. Not joined to the game's sound library yet, and has no reverb |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
 | `tests/` | Tests that run on a PC with made-up data | Working |
 | `tools/` | The test command and the repository check | Working |
@@ -31,7 +32,8 @@ called instead of pretending to work.
 ## Build and test
 
 There is one source tree and one build. On Linux, or in WSL on Windows, with
-CMake 3.20 or newer, a C and C++ compiler, Python 3 with numpy, and Git:
+CMake 3.20 or newer, a C and C++ compiler, Python 3 with numpy, and Git
+(and ffmpeg for one more check of the sound decoder):
 
 ```sh
 tools/test.sh

@@ -16,3 +16,6 @@ ctest --test-dir build/host --parallel "$jobs" --output-on-failure --no-tests=er
 if [ -z "${XD_DECOMP:-}" ]; then
   echo "NOT RUN: the game-source tests. Set XD_DECOMP to a checkout of the decompilation to run them."
 fi
+if grep -q '^XD_FFMPEG.*NOTFOUND' build/host/CMakeCache.txt; then
+  echo "NOT RUN: the check of our sound decoder against ffmpeg's. It needs ffmpeg."
+fi

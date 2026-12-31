@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "geo_state.h"
-#include "gx_bytes.h"
+#include "xd_bytes.h"
 
 namespace xdgeo {
 

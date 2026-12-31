@@ -14,6 +14,11 @@ add_compile_options(-Wall -Wextra -Werror "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-f
 # ---- The port -------------------------------------------------------------
 # Everything that needs no 3DS header, for the PC and the 3DS alike.
 add_library(xd_port STATIC
+  platform/n3ds/audio/xd_adpcm.c
+  platform/n3ds/audio/xd_music.c
+  platform/n3ds/audio/xd_sound.c
+  platform/n3ds/audio/xd_voice.c
+  platform/n3ds/audio/xd_wave.c
   platform/n3ds/compat/xd_fused.c
   platform/n3ds/compat/xd_kernels.c
   platform/n3ds/gx/geo_batch.cpp
@@ -31,7 +36,8 @@ add_library(xd_port STATIC
   platform/n3ds/gx/tex_pack.cpp
   platform/n3ds/gx/tex_pica.cpp
   platform/n3ds/gx/tex_types.cpp)
-target_include_directories(xd_port PUBLIC platform/n3ds/gx platform/n3ds/compat)
+target_include_directories(xd_port PUBLIC
+  platform/n3ds/audio platform/n3ds/compat platform/n3ds/gx)
 # Exact math counts on every step being rounded, so the compiler must not join them.
 set_source_files_properties(platform/n3ds/compat/xd_fused.c platform/n3ds/compat/xd_kernels.c
   PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
@@ -40,6 +46,7 @@ if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
   # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
   target_sources(xd_port PRIVATE
+    platform/n3ds/audio/xd_out_ndsp.c
     platform/n3ds/gx/geo_citro3d.cpp
     platform/n3ds/gx/tex_citro3d.cpp)
   return()
@@ -123,6 +130,27 @@ add_test(NAME math_fused COMMAND test_fused)
 add_test(NAME math_square_root COMMAND test_sqrt)
 add_test(NAME math_header COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
   ${PROJECT_BINARY_DIR}/math-header)
+
+# Sound. The 3DS output runs against a stand-in for the sound chip.
+set(XD_SOUND_DUMP ${PROJECT_BINARY_DIR}/sound-dump)
+file(MAKE_DIRECTORY ${XD_SOUND_DUMP})
+add_executable(test_audio tests/audio/test_audio.c)
+target_link_libraries(test_audio PRIVATE xd_port m)
+add_executable(test_sound_out tests/audio/test_out.c tests/audio/fake3ds/fake_ndsp.c
+  platform/n3ds/audio/xd_out_ndsp.c)
+target_include_directories(test_sound_out PRIVATE tests/audio tests/audio/fake3ds)
+target_link_libraries(test_sound_out PRIVATE xd_port Threads::Threads m)
+add_test(NAME sound COMMAND test_audio ${XD_SOUND_DUMP})
+add_test(NAME sound_output COMMAND test_sound_out)
+# This test makes its sample sounds once and leaves them for the system to free.
+set_tests_properties(sound_output PROPERTIES ENVIRONMENT ASAN_OPTIONS=detect_leaks=0)
+set_tests_properties(sound PROPERTIES FIXTURES_SETUP sound_dump)
+find_program(XD_FFMPEG ffmpeg)
+if(XD_FFMPEG)
+  add_test(NAME sound_second_decoder COMMAND Python3::Interpreter -I
+    ${PROJECT_SOURCE_DIR}/tests/audio/outside_decoder.py ${XD_SOUND_DUMP} ${XD_FFMPEG})
+  set_tests_properties(sound_second_decoder PROPERTIES FIXTURES_REQUIRED sound_dump)
+endif()
 
 # Tests with the game's own source. That source is not ours
 # and is not here: XD_DECOMP names a checkout of the decompilation outside this

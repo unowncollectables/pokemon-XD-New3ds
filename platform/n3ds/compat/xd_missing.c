@@ -1,17 +1,7 @@
 /* Parts of the console's library that are not written yet. Each stops the game
  * with its name when it is reached; none pretends to work.
- *
- * Movies: the picture decoder (THP is a kind of JPEG per frame) and its sound.
- * XD calls THPInit when the first movie starts. */
+ */
 #include "../os/xd_internal.h"
-
-int THPInit(void);
-int THPInit(void) { XD_MISSING("movies"); }
-s32 THPVideoDecode(void* file, void* y, void* u, void* v, void* work);
-s32 THPVideoDecode(void* file, void* y, void* u, void* v, void* work) {
-    (void)file, (void)y, (void)u, (void)v, (void)work;
-    XD_MISSING("movies");
-}
 
 /* The developers' performance bar. The game sets it up at every start and draws
  * it only in a debug mode, so the set-up is accepted and the rest stops. */

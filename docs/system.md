@@ -37,7 +37,7 @@ All paths are under `platform/n3ds/` unless they say otherwise.
 | `hooks/portxd_original.c` | Extras of the PC port, each answered so the game does what the original does. |
 | `compat/xd_runtime.c`, `xd_missing.c` | Small compiler leftovers; the calls that are not written and stop. |
 | `tests/system/` | The tests, the made-up machine and disc they run on, and the tests with the game's own code. |
-| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling. |
+| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling, and `fix_movies.py` after them ([movies](movies.md)). |
 | `tools/gen_dol_map.py` | Makes the address list for `dol.c` and `os_rel.c` on the builder's machine. |
 
 ## Tests
@@ -55,9 +55,9 @@ clock only moves when somebody waits, with a made-up disc.
 
 The last one needs `XD_DECOMP`, and `XD_GX_HEADERS` set to a folder with `dolphin/gx.h` and
 `dolphin/mtx.h` (Aurora's include folder was used), both outside this repository. Before it,
-`game_files_compile` copies the decomp's source to the build folder, runs the two `fix_*.py` tools
-on the copy and compiles it, for this test and the one of the [data tables](tables.md). The test
-links all 517 portable game files; without the tools 483 of them compile. XD's own `main()` then
+`game_files_compile` copies the decomp's source to the build folder, runs the three `fix_*.py` tools
+on the copy and compiles it, for this test and the ones of the [data tables](tables.md) and the
+[movies](movies.md). The test links all 516 portable game files, which leaves out the three that the movie part replaces; without the tools 483 of them compile. XD's own `main()` then
 runs from its first line through its heap set-up until it asks the graphics part for something. Its
 thread system, file reader, controller reader and memory card code run on made-up files: 3,000
 threads made and finished, chained reads, four saves and a load.

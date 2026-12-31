@@ -29,9 +29,10 @@ o = ap.parse_args()
 D = os.path.abspath(o.decomp)
 os.makedirs(o.out, exist_ok=True)
 
-# Left out: PowerPC assembly, the assembly movie decoder, the replacement of
-# operator new (the C++ library's is used), and an unused import table.
-SKIP = re.compile(r"/THPDec\.cpp$|/THPAudio\.cpp$|/memOverride\.cpp$|/dsp_import\.c$")
+# Left out: PowerPC assembly, the assembly movie decoder and the movie drawing
+# (platform/n3ds/movie has ours), the replacement of operator new (the C++
+# library's is used), and an unused import table.
+SKIP = re.compile(r"/THPDec\.cpp$|/THPAudio\.cpp$|/THPDraw\.cpp$|/memOverride\.cpp$|/dsp_import\.c$")
 
 
 def game_files():

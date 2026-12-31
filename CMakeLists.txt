@@ -82,6 +82,18 @@ target_include_directories(xd_system PUBLIC platform/n3ds/include)
 add_library(xd_tables OBJECT platform/n3ds/tables/xd_tables.c)
 target_link_libraries(xd_tables PUBLIC xd_system)
 
+# Movies: the picture and sound decoder, and the step from there to the screen.
+# In a build of the game these stand in for THPDec.cpp, THPAudio.cpp and THPDraw.cpp.
+add_library(xd_movies STATIC
+  platform/n3ds/movie/xd_movie_draw.c
+  platform/n3ds/movie/xd_movie_game.c
+  platform/n3ds/movie/xd_movie_screen.c
+  platform/n3ds/movie/xd_thp_file.c
+  platform/n3ds/movie/xd_thp_picture.c
+  platform/n3ds/movie/xd_thp_sound.c)
+target_include_directories(xd_movies PUBLIC platform/n3ds/movie)
+target_link_libraries(xd_movies PUBLIC xd_port xd_system)
+
 # Parts that need the game's own source or its sound library's. Neither is ours
 # and neither is here: XD_DECOMP names a checkout of the decompilation outside
 # this folder. It is only read; altered copies are written to the build folder.
@@ -126,6 +138,9 @@ if(NINTENDO_3DS)
   target_sources(xd_system PRIVATE
     platform/n3ds/os/ctr/main_ctr.c
     platform/n3ds/os/ctr/xd_host_ctr.c)
+  target_sources(xd_movies PRIVATE
+    platform/n3ds/movie/xd_movie_core2.c
+    platform/n3ds/movie/xd_movie_y2r.c)
   if(XD_DECOMP)
     # Built from the player's own checkout, so only for the player's own use.
     # The game's files need enums of 4 bytes, and so does what they share.
@@ -142,7 +157,7 @@ endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   # The tests run with memory and undefined-behavior checking.
   set(XD_CHECKS -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
-  foreach(part xd_port xd_system xd_tables)
+  foreach(part xd_port xd_system xd_tables xd_movies)
     target_compile_options(${part} PUBLIC ${XD_CHECKS})
     target_link_options(${part} PUBLIC ${XD_CHECKS})
   endforeach()
@@ -263,6 +278,36 @@ if(XD_FFMPEG)
   set_tests_properties(sound_second_decoder PROPERTIES FIXTURES_REQUIRED sound_dump)
 endif()
 
+# Movies, all made by the tests themselves
+add_executable(test_movies tests/movies/test_movies.c tests/movies/make_movie.c)
+target_link_libraries(test_movies PRIVATE xd_movies m Threads::Threads)
+foreach(part pictures sound file damage screen player)
+  add_test(NAME movies_${part} COMMAND test_movies ${part})
+endforeach()
+# The code for the 3DS's colour converter, on a stand-in for the converter
+add_executable(test_movies_converter
+  tests/movies/test_y2r.c
+  tests/movies/fake3ds/fake_y2r.c
+  platform/n3ds/movie/xd_movie_y2r.c)
+target_include_directories(test_movies_converter PRIVATE tests/movies/fake3ds)
+target_link_libraries(test_movies_converter PRIVATE xd_movies)
+add_test(NAME movies_converter COMMAND test_movies_converter)
+# The report on the player's own movies, tried on ours
+add_executable(xd_movie_check tools/xd_movie_check/xd_movie_check.c)
+target_link_libraries(xd_movie_check PRIVATE xd_movies)
+set(XD_MOVIE_DUMP ${PROJECT_BINARY_DIR}/movie-dump)
+file(MAKE_DIRECTORY ${XD_MOVIE_DUMP})
+add_test(NAME movies_dump COMMAND test_movies dump ${XD_MOVIE_DUMP})
+set_tests_properties(movies_dump PROPERTIES FIXTURES_SETUP movie_dump)
+add_test(NAME movies_check_tool COMMAND xd_movie_check
+  ${XD_MOVIE_DUMP}/coarse.thp ${XD_MOVIE_DUMP}/fine.thp ${XD_MOVIE_DUMP}/pauses.thp ${XD_MOVIE_DUMP}/plain.thp)
+set_tests_properties(movies_check_tool PROPERTIES FIXTURES_REQUIRED movie_dump)
+if(XD_FFMPEG)
+  add_test(NAME movies_other_decoders COMMAND Python3::Interpreter -I
+    ${PROJECT_SOURCE_DIR}/tests/movies/outside_decoders.py ${XD_MOVIE_DUMP} ${XD_FFMPEG})
+  set_tests_properties(movies_other_decoders PROPERTIES FIXTURES_REQUIRED movie_dump)
+endif()
+
 # System layer. Its tests run on a made-up machine with a made-up disc, each in
 # a process of its own; then once more with real threads, clock and files.
 set(XD_SYSTEM_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/run_tests.py)
@@ -355,16 +400,19 @@ if(XD_DECOMP)
   # It needs graphics headers that are not ours either.
   set(XD_GX_HEADERS "" CACHE PATH "Aurora's include folder, for the system layer's game-source test")
   if(XD_GX_HEADERS)
-    # The game's files are compiled once, for both tests.
+    # The game's files are compiled once, for all three tests.
     set(XD_GAME_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
       --work ${PROJECT_BINARY_DIR}/game-files)
     add_test(NAME game_files_compile COMMAND ${XD_GAME_RUN} --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS})
     add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
     add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
       --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
+    # The game's own movie player on the decoder
+    add_test(NAME movies_game_source COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/movies/game_source/run_movie_tests.py --work ${PROJECT_BINARY_DIR}/game-files)
     set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
-    set_tests_properties(system_game_source tables_game_source PROPERTIES FIXTURES_REQUIRED game_files)
-    set_tests_properties(tables_game_source PROPERTIES PROCESSORS 4)
+    set_tests_properties(system_game_source tables_game_source movies_game_source PROPERTIES FIXTURES_REQUIRED game_files)
+    set_tests_properties(tables_game_source movies_game_source PROPERTIES PROCESSORS 4)
   endif()
 
   # The game's own sound library, playing through the mixer on the system layer

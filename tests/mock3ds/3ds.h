@@ -15,8 +15,8 @@ enum GPU_SCISSORMODE { GPU_SCISSOR_DISABLE = 0, GPU_SCISSOR_INVERT = 1, GPU_SCIS
 enum GPU_Primitive_t { GPU_TRIANGLES = 0 };
 // Pixel side: only the values that a test looks at have names.
 enum GPU_TEVSRC : u32 {};
-enum GPU_TEVOP_RGB : u32 {};
-enum GPU_TEVOP_A : u32 {};
+enum GPU_TEVOP_RGB : u32 { GPU_TEVOP_RGB_SRC_ALPHA = 2, GPU_TEVOP_RGB_ONE_MINUS_SRC_ALPHA, GPU_TEVOP_RGB_SRC_R, GPU_TEVOP_RGB_ONE_MINUS_SRC_R };
+enum GPU_TEVOP_A : u32 { GPU_TEVOP_A_SRC_ALPHA, GPU_TEVOP_A_ONE_MINUS_SRC_ALPHA, GPU_TEVOP_A_SRC_R, GPU_TEVOP_A_ONE_MINUS_SRC_R };
 enum GPU_COMBINEFUNC : u32 {};
 enum GPU_TEVSCALE : u32 {};
 enum GPU_BLENDEQUATION : u32 {};
@@ -27,6 +27,18 @@ enum GPU_STENCILOP : u32 { GPU_STENCIL_KEEP, GPU_STENCIL_ZERO, GPU_STENCIL_REPLA
 enum GPU_WRITEMASK : u32 { GPU_WRITE_DEPTH = 0x10 };
 enum GPU_FOGMODE : u32 { GPU_NO_FOG = 0, GPU_FOG = 5 };
 enum GPU_GASMODE : u32 { GPU_PLAIN_DENSITY = 0 };
+// Textures: numbers and places of the fields as the chip has them.
+enum GPU_TEXCOLOR : u32 { GPU_RGBA8, GPU_RGB8, GPU_RGBA5551, GPU_RGB565, GPU_RGBA4, GPU_LA8, GPU_HILO8, GPU_L8, GPU_A8, GPU_LA4, GPU_L4, GPU_A4, GPU_ETC1, GPU_ETC1A4 };
+enum GPU_TEXTURE_WRAP_PARAM : u32 { GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_BORDER, GPU_REPEAT, GPU_MIRRORED_REPEAT };
+enum GPU_TEXTURE_FILTER_PARAM : u32 { GPU_NEAREST, GPU_LINEAR };
+enum GPU_TEXTURE_MODE_PARAM : u32 { GPU_TEX_2D };
+constexpr u32 GPU_TEXTURE_ETC1_PARAM = 1u << 5;
+constexpr u32 GPU_TEXTURE_MAG_FILTER(u32 v) { return v << 1; }
+constexpr u32 GPU_TEXTURE_MIN_FILTER(u32 v) { return v << 2; }
+constexpr u32 GPU_TEXTURE_WRAP_T(u32 v) { return v << 8; }
+constexpr u32 GPU_TEXTURE_WRAP_S(u32 v) { return v << 12; }
+constexpr u32 GPU_TEXTURE_MIP_FILTER(u32 v) { return v << 24; }
+constexpr u32 GPU_TEXTURE_MODE(u32 v) { return v << 28; }
 
 struct DVLE_s {};
 struct DVLB_s { DVLE_s* DVLE; };
@@ -41,5 +53,6 @@ int shaderProgramSetVsh(shaderProgram_s*, DVLE_s*);
 s8 shaderInstanceGetUniformLocation(shaderInstance_s*, const char* name);
 
 void* linearAlloc(size_t n);
+void* linearMemAlign(size_t n, size_t alignment);
 void linearFree(void* p);
 int GSPGPU_FlushDataCache(const void* p, u32 n);

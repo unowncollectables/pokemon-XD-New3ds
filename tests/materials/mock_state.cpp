@@ -22,5 +22,6 @@ void C3D_StencilOp(GPU_STENCILOP a, GPU_STENCILOP b, GPU_STENCILOP c) { three(mo
 void C3D_FogGasMode(GPU_FOGMODE m, GPU_GASMODE, bool) { mock.fog_mode = m; }
 void C3D_FogColor(u32 c) { mock.fog_color = c; }
 void C3D_FogLutBind(C3D_FogLut* l) { mock.fog = l; }
+void C3D_TexBind(int u, C3D_Tex* t) { mock.tex[u] = t; mock.binds++; }
 void C3D_FVUnifSet(GPU_SHADER_TYPE, int l, float a, float b, float c, float d) { float* v = mock.f[l]; v[0] = a; v[1] = b; v[2] = c; v[3] = d; }
 void C3D_IVUnifSet(GPU_SHADER_TYPE, int l, int a, int b, int c, int d) { int* v = mock.i[l]; v[0] = a; v[1] = b; v[2] = c; v[3] = d; }

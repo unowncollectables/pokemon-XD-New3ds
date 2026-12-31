@@ -9,7 +9,7 @@
 #endif
 
 /* ---- bytes ---- */
-void bytes_put(Bytes *b, const void *p, size_t n)
+void bytes_put(MovieBytes *b, const void *p, size_t n)
 {
     if (b->n + n > b->room) {
         b->room = (b->n + n) * 2 + 64;
@@ -19,11 +19,11 @@ void bytes_put(Bytes *b, const void *p, size_t n)
     if (n) memcpy(b->p + b->n, p, n);
     b->n += n;
 }
-void bytes_u8(Bytes *b, unsigned v) { uint8_t c = (uint8_t)v; bytes_put(b, &c, 1); }
-void bytes_u16(Bytes *b, unsigned v) { bytes_u8(b, v >> 8), bytes_u8(b, v & 255); }
-void bytes_u32(Bytes *b, uint32_t v) { bytes_u16(b, v >> 16), bytes_u16(b, v & 0xFFFF); }
-void bytes_free(Bytes *b) { free(b->p); memset(b, 0, sizeof *b); }
-static void set_u32(Bytes *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b->p[at + (size_t)i] = (uint8_t)(v >> (24 - 8 * i)); }
+void bytes_u8(MovieBytes *b, unsigned v) { uint8_t c = (uint8_t)v; bytes_put(b, &c, 1); }
+void bytes_u16(MovieBytes *b, unsigned v) { bytes_u8(b, v >> 8), bytes_u8(b, v & 255); }
+void bytes_u32(MovieBytes *b, uint32_t v) { bytes_u16(b, v >> 16), bytes_u16(b, v & 0xFFFF); }
+void bytes_free(MovieBytes *b) { free(b->p); memset(b, 0, sizeof *b); }
+static void set_u32(MovieBytes *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b->p[at + (size_t)i] = (uint8_t)(v >> (24 - 8 * i)); }
 
 /* ---- codes, made to measure ---- */
 typedef struct {
@@ -107,7 +107,7 @@ static void prepare(void)
         for (int u = 0; u < 8; u++) cosine[x][u] = (u ? 0.5 : sqrt(0.125)) * cos((2 * x + 1) * u * M_PI / 16);
 }
 
-typedef struct { Bytes *out; uint32_t hold; int n, escape; } Bits;
+typedef struct { MovieBytes *out; uint32_t hold; int n, escape; } Bits;
 static void bits_put(Bits *b, unsigned v, int n)
 {
     while (n--) {
@@ -141,7 +141,7 @@ static void code_block(const int *q, int diff, Table *dc, Table *ac, Bits *b)
     if (last < 63) { if (b) bits_put(b, ac->code[0], ac->length[0]); else ac->seen[0]++; }
 }
 
-void make_picture(Bytes *out, const uint8_t *const plane[3], int w, int h, const PictureOptions *o, Coefficients *kept)
+void make_picture(MovieBytes *out, const uint8_t *const plane[3], int w, int h, const PictureOptions *o, Coefficients *kept)
 {
     prepare();
     const int mcus = (w / 16) * (h / 16), blocks = mcus * 6;
@@ -240,7 +240,7 @@ static long expand(int nibble, int scale, const int16_t *c, int h1, int h2)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
-void make_sound(Bytes *out, const int16_t *in, int n, int channels, int16_t past[2][2])
+void make_sound(MovieBytes *out, const int16_t *in, int n, int channels, int16_t past[2][2])
 {
     const size_t start = out->n;
     const int bytes = (n + 13) / 14 * 8;
@@ -303,7 +303,7 @@ int16_t sound_at(int track, int channel, long i, int frequency)
     return (int16_t)lrint(9000 * sin(2 * M_PI * hz * t) + 3000 * sin(2 * M_PI * hz * 5.01 * t));
 }
 
-void make_movie(Bytes *out, const MovieOptions *o, uint32_t *frame_at)
+void make_movie(MovieBytes *out, const MovieOptions *o, uint32_t *frame_at)
 {
     const int parts = o->channels ? 2 : 1, w = o->width, h = o->height, n = o->frames;
     uint8_t *y = malloc((size_t)(w * h)), *u = malloc((size_t)(w * h / 4)), *v = malloc((size_t)(w * h / 4));

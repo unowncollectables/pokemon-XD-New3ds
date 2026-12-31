@@ -9,6 +9,7 @@ struct MockState {
   bool ztest; u32 zfunc, mask;
   bool stencil; u32 sfunc, sop[3]; int sref;
   u32 fog_mode, fog_color; C3D_FogLut* fog;
+  C3D_Tex* tex[3]; int binds;
   float f[96][4]; int i[4][4];
 };
 extern MockState mock;

@@ -298,10 +298,12 @@ s8 shaderInstanceGetUniformLocation(shaderInstance_s*, const char* n) {
 }
 
 namespace { std::map<void*, size_t> blocks; }
-void* linearAlloc(size_t n) {
+void* linearAlloc(size_t n) { return linearMemAlign(n, 16); }
+void* linearMemAlign(size_t n, size_t align) {
   if (linearBytes + long(n) > linearLimit) return nullptr;
-  void* p = aligned_alloc(16, (n + 15) & ~size_t(15));
-  memset(p, 0xCD, (n + 15) & ~size_t(15));
+  const size_t room = (n + align - 1) & ~(align - 1);
+  void* p = aligned_alloc(align, room);
+  memset(p, 0xCD, room);
   blocks[p] = n;
   linearBytes += long(n);
   return p;

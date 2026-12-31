@@ -9,12 +9,12 @@
 extern "C" {
 #endif
 
-typedef struct { uint8_t *p; size_t n, room; } Bytes;
-void bytes_put(Bytes *b, const void *p, size_t n);
-void bytes_u8(Bytes *b, unsigned v);
-void bytes_u16(Bytes *b, unsigned v);
-void bytes_u32(Bytes *b, uint32_t v);
-void bytes_free(Bytes *b);
+typedef struct { uint8_t *p; size_t n, room; } MovieBytes;
+void bytes_put(MovieBytes *b, const void *p, size_t n);
+void bytes_u8(MovieBytes *b, unsigned v);
+void bytes_u16(MovieBytes *b, unsigned v);
+void bytes_u32(MovieBytes *b, uint32_t v);
+void bytes_free(MovieBytes *b);
 
 typedef struct {
     int step;          /* how coarse: 1 is nearly lossless, 100 is blocks */
@@ -30,11 +30,11 @@ typedef struct {
  * [block][row * 8 + column], already multiplied by the table. Blocks in file order. */
 typedef struct { double (*c)[64]; int n; } Coefficients;
 
-void make_picture(Bytes *out, const uint8_t *const plane[3], int w, int h, const PictureOptions *o, Coefficients *kept);
+void make_picture(MovieBytes *out, const uint8_t *const plane[3], int w, int h, const PictureOptions *o, Coefficients *kept);
 
 /* A sound block: n pairs (first channel first), or n single samples when channels is 1. past
  * holds each channel's last two decoded samples and is moved on; pass zeros at the start. */
-void make_sound(Bytes *out, const int16_t *in, int n, int channels, int16_t past[2][2]);
+void make_sound(MovieBytes *out, const int16_t *in, int n, int channels, int16_t past[2][2]);
 
 typedef struct {
     int width, height, frames;
@@ -47,7 +47,7 @@ void draw_frame(uint8_t *y, uint8_t *u, uint8_t *v, int w, int h, int f);
 /* Sample i of a track's channel. */
 int16_t sound_at(int track, int channel, long i, int frequency);
 /* A whole .thp file. frame_at, if given, gets the place of each frame block. */
-void make_movie(Bytes *out, const MovieOptions *o, uint32_t *frame_at);
+void make_movie(MovieBytes *out, const MovieOptions *o, uint32_t *frame_at);
 
 #ifdef __cplusplus
 }

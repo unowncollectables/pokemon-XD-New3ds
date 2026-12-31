@@ -25,7 +25,7 @@ typedef struct XdMovieTexture {
     unsigned width, height;
 } XdMovieTexture;
 
-/* What the graphics part supplies, before the first movie. It is called on the game's thread,
+/* The drawing, set before the first movie; xd_movie_gpu.cpp has ours. It is called on the game's thread,
  * in the middle of the game's drawing for the current layer, and has to
  *   - finish the GX draws given before it, then draw this rectangle: opaque, no depth test and
  *     no depth or alpha write, not culled, the texture's colour unchanged, filtered smoothly;

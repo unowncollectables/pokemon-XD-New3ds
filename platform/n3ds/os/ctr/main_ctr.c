@@ -2,8 +2,12 @@
  *
  * The game's main() is compiled as xd_game_main (-Dmain=xd_game_main for
  * game/main.cpp only). The graphics and sound parts set themselves up when the
- * game calls GXInit and sndInit. */
+ * game calls GXInit and sndInit. Movies need two helpers before the first one,
+ * and those start here; their drawing is set up by the graphics part, with
+ * xd_movie_use_gpu. */
 #include "xd_ctr.h"
+#include "../../movie/xd_movie.h"
+#include "../../movie/xd_movie_screen.h"
 #include <3ds.h>
 #include <xd_system.h>
 
@@ -15,6 +19,7 @@ u32 __ctru_heap_size = 40 * 1024 * 1024;
 u32 __ctru_linear_heap_size = 64 * 1024 * 1024;
 
 void xd_game_main(int argc, char** argv);
+void OSReport(const char* msg, ...); /* dolphin/os.h and 3ds.h don't go together */
 
 #define FOLDER "/3ds/pokemon-xd"
 
@@ -49,6 +54,9 @@ int main(void) {
         break;
     }
     xd_system_init(&config);
+    /* Without one of them a movie still plays right, but slowly. */
+    if (xd_movie_use_y2r()) OSReport("movie: no color converter, the processor does the colors\n");
+    if (xd_movie_use_core2()) OSReport("movie: no thread on the extra core, the game's own does the pictures\n");
     static char* argv[] = {(char*)"xd", NULL};
     xd_game_main(1, argv);
     return 0;

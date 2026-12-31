@@ -140,7 +140,10 @@ if(NINTENDO_3DS)
     platform/n3ds/os/ctr/xd_host_ctr.c)
   target_sources(xd_movies PRIVATE
     platform/n3ds/movie/xd_movie_core2.c
+    platform/n3ds/movie/xd_movie_gpu.cpp
     platform/n3ds/movie/xd_movie_y2r.c)
+  # The program's start (main_ctr.c) sets the movies' helpers up.
+  target_link_libraries(xd_system PUBLIC xd_movies)
   if(XD_DECOMP)
     # Built from the player's own checkout, so only for the player's own use.
     # The game's files need enums of 4 bytes, and so does what they share.
@@ -292,6 +295,14 @@ add_executable(test_movies_converter
 target_include_directories(test_movies_converter PRIVATE tests/movies/fake3ds)
 target_link_libraries(test_movies_converter PRIVATE xd_movies)
 add_test(NAME movies_converter COMMAND test_movies_converter)
+# From the decoder to the 3DS's screen: the drawing, on the simulated 3DS
+add_executable(test_movies_drawing
+  tests/movies/test_drawing.cpp
+  tests/movies/make_movie.c
+  platform/n3ds/gx/tex_citro3d.cpp
+  platform/n3ds/movie/xd_movie_gpu.cpp)
+target_link_libraries(test_movies_drawing PRIVATE geometry_rig material_state xd_movies m)
+add_test(NAME movies_drawing COMMAND test_movies_drawing ${XD_SHADER})
 # The report on the player's own movies, tried on ours
 add_executable(xd_movie_check tools/xd_movie_check/xd_movie_check.c)
 target_link_libraries(xd_movie_check PRIVATE xd_movies)

@@ -76,7 +76,7 @@ static void picture(unsigned w, unsigned h, int frame, const PictureOptions *o)
     Planes in = planes_new(w, h), lines = planes_new(w, h), tiles = planes_new(w, h);
     const uint8_t *const from[3] = {in.plane[0], in.plane[1], in.plane[2]};
     Coefficients c;
-    Bytes b = {0};
+    MovieBytes b = {0};
     draw_frame(in.plane[0], in.plane[1], in.plane[2], (int)w, (int)h, frame);
     make_picture(&b, from, (int)w, (int)h, o, &c);
     xd_thp_decoder_init(&d);
@@ -158,7 +158,7 @@ static void sound(void)
     for (int t = 0; t < 400; t++) {
         const int channels = 1 + (int)(rnd() & 1), n = 1 + (int)(rnd() % 2000);
         int16_t *in = get((size_t)(n * channels) * 2), past[2][2] = {{(int16_t)rnd(), (int16_t)rnd()}, {(int16_t)rnd(), (int16_t)rnd()}};
-        Bytes b = {0};
+        MovieBytes b = {0};
         double wrong = 0, loud = 0;
         for (int i = 0; i < n; i++) for (int c = 0; c < channels; c++) in[i * channels + c] = sound_at(t % 3, c, i + 100 * t, 32000);
         make_sound(&b, in, n, channels, past);
@@ -203,7 +203,7 @@ static void file(void)
     xd_thp_decoder_init(&d);
     for (int k = 0; k < 3; k++) {
         o.channels = 2 - k, o.tracks = k == 2 ? 0 : 3 - k;
-        Bytes b = {0};
+        MovieBytes b = {0};
         uint32_t at[9];
         XdThpHeader h;
         const char *why;
@@ -251,7 +251,7 @@ static void damage(void)
     for (unsigned k = 0; k < 4; k++) {
         Planes in = planes_new(W, H), out = planes_new(W, H);
         const uint8_t *const from[3] = {in.plane[0], in.plane[1], in.plane[2]};
-        Bytes b = {0};
+        MovieBytes b = {0};
         draw_frame(in.plane[0], in.plane[1], in.plane[2], W, H, 3);
         make_picture(&b, from, W, H, &kinds[k], NULL);
         /* cut off at every length: only the end mark may be missing */
@@ -289,7 +289,7 @@ static void damage(void)
 
     /* headers and frame blocks with any numbers in them */
     MovieOptions o = {.width = 32, .height = 32, .frames = 3, .rate = 30, .channels = 2, .frequency = 32000, .tracks = 2, .picture = {.step = 10}};
-    Bytes b = {0};
+    MovieBytes b = {0};
     make_movie(&b, &o, NULL);
     unsigned long usable = 0;
     for (int t = 0; t < 200000; t++) {
@@ -441,7 +441,7 @@ static void player(void)
         xd_movie_set_worker(second ? &s_second : NULL);
         EQ(THPInit(), 1);
         XdThpHeader h[FILMS];
-        Bytes b[FILMS] = {{0}};
+        MovieBytes b[FILMS] = {{0}};
         const uint8_t *p[FILMS];
         uint32_t size[FILMS];
         static uint8_t planes[FILMS][SETS][3];
@@ -547,7 +547,7 @@ static void dump(const char *folder)
     };
     for (unsigned i = 0; i < 4; i++) {
         const MovieOptions *o = &films[i].o;
-        Bytes b = {0};
+        MovieBytes b = {0};
         static XdThpDecoder d;
         XdThpHeader h;
         make_movie(&b, o, NULL);
@@ -578,7 +578,7 @@ static void dump(const char *folder)
         Planes in = planes_new(h.width, h.height);
         const uint8_t *const from[3] = {in.plane[0], in.plane[1], in.plane[2]};
         PictureOptions as = o->picture;
-        Bytes j = {0};
+        MovieBytes j = {0};
         as.as_jpeg = 1;
         draw_frame(in.plane[0], in.plane[1], in.plane[2], o->width, o->height, o->frames - 1);
         make_picture(&j, from, o->width, o->height, &as, NULL);

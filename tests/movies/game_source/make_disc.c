@@ -6,22 +6,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void save(const char *folder, const char *name, const Bytes *b)
+static void save(const char *folder, const char *name, const MovieBytes *b)
 {
     char path[400];
     snprintf(path, sizeof path, "%s/%s", folder, name);
     FILE *f = fopen(path, "wb");
     if (!f || fwrite(b->p, 1, b->n, f) != b->n || fclose(f)) perror(path), exit(1);
 }
-static void zeros(Bytes *b, size_t until) { while (b->n < until) bytes_u8(b, 0); }
-static void put32(Bytes *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b->p[at + (size_t)i] = (uint8_t)(v >> (24 - 8 * i)); }
+static void zeros(MovieBytes *b, size_t until) { while (b->n < until) bytes_u8(b, 0); }
+static void put32(MovieBytes *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b->p[at + (size_t)i] = (uint8_t)(v >> (24 - 8 * i)); }
 
 int main(int argc, char **argv)
 {
     if (argc != 9) return fprintf(stderr, "usage: make_disc OUT WIDTH HEIGHT FRAMES RATE CHANNELS FREQUENCY TRACKS\n"), 2;
     MovieOptions o = {.width = atoi(argv[2]), .height = atoi(argv[3]), .frames = atoi(argv[4]), .rate = (float)atof(argv[5]),
                       .channels = atoi(argv[6]), .frequency = atoi(argv[7]), .tracks = atoi(argv[8]), .picture = {.step = 12}};
-    Bytes thp = {0}, fsys = {0}, toc = {0}, fst = {0}, boot = {0}, dol = {0};
+    MovieBytes thp = {0}, fsys = {0}, toc = {0}, fst = {0}, boot = {0}, dol = {0};
     make_movie(&thp, &o, NULL);
     save(argv[1], "movie.thp", &thp);
 

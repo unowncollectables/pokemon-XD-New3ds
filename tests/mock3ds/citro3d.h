@@ -2,7 +2,7 @@
 // side can be compiled and run on a PC. Our own reading of the library: it
 // proves nothing about the real one. Each test supplies the functions it uses:
 // tests/geo/pica_sim.cpp hands draws to a simulated PICA200, and
-// tests/materials/mock_state.cpp remembers the pixel state.
+// tests/materials/mock_state.cpp remembers the pixel state and the bound textures.
 #pragma once
 #include "3ds.h"
 
@@ -36,6 +36,7 @@ void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices)
 enum C3D_TexEnvMode { C3D_RGB = 1, C3D_Alpha = 2, C3D_Both = 3 };
 struct C3D_TexEnv { u32 src[2][3], op[2][3], func[2], scale[2], color; };
 struct C3D_FogLut { u32 data[128]; };
+struct C3D_Tex { void* data; GPU_TEXCOLOR fmt; size_t size; u16 width, height; u32 param, border; u16 lodBias; u8 maxLevel, minLevel; };
 
 C3D_TexEnv* C3D_GetTexEnv(int i);
 void C3D_TexEnvInit(C3D_TexEnv*);
@@ -56,3 +57,4 @@ void C3D_StencilOp(GPU_STENCILOP, GPU_STENCILOP, GPU_STENCILOP);
 void C3D_FogGasMode(GPU_FOGMODE, GPU_GASMODE, bool);
 void C3D_FogColor(u32);
 void C3D_FogLutBind(C3D_FogLut*);
+void C3D_TexBind(int unit, C3D_Tex*);  // keeps the pointer

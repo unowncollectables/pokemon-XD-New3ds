@@ -124,7 +124,7 @@ static int swap_room(u8* p, int from, char* why) {
         if (left < 8) REFUSE("The saved room ends in the middle of a part.");
         u32 id = get(at, 4, from), size = get(at + 4, 4, from);
         u8* data = at + 8;
-        if (size < 8 || size > left || size % 4) REFUSE("Part %u of the saved room has the size %u.", id, size);
+        if (size < 8 || size > left || size % 4) REFUSE("Part %u of the saved room has the size %u.", (unsigned)id, (unsigned)size);
         switch (id) {
         case 0x13: /* people */
             if (size < 12 || data[0] != 0x01 || data[1] != 0x03 || data[2] != 4)
@@ -139,7 +139,7 @@ static int swap_room(u8* p, int from, char* why) {
             if (size != 8 + 52 || data[0] != 0x03 || data[1] != 0xC7 || data[2] != 0)
                 REFUSE("The camera of the saved room is in an unknown format.");
             break;
-        default: REFUSE("The saved room has a part number %u, which is not known.", id);
+        default: REFUSE("The saved room has a part number %u, which is not known.", (unsigned)id);
         }
         xd_save_swap_numbers(at, 2, 4);
         at += size;
@@ -161,8 +161,8 @@ static int check_layout(const u8* body, int order, char* why) {
         u32 size = get16(body + s->size_at, order), at = low_first(body + s->offset_at, order);
         if (s->size_at == 0x1C) size |= get16(body + 0x80, order) << 16; /* only the PC's size has a high half */
         if (size != s->size)
-            REFUSE("Its %s section has 0x%X bytes, not 0x%X. It may be from another version of the game.", s->name, size,
-                   s->size);
+            REFUSE("Its %s section has 0x%X bytes, not 0x%X. It may be from another version of the game.", s->name, (unsigned)size,
+                   (unsigned)s->size);
         /* The sections stand side by side in any order, so each must start at 0
          * or where another one ends. All different and in range is then enough. */
         int starts_well = at == 0;

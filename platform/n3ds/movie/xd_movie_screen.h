@@ -34,9 +34,16 @@ typedef struct XdMovieTexture {
  *   - bind the texture afresh: it lies in linear memory, outside the texture cache, and the
  *     same address holds other pictures later;
  *   - set all of its own state again before the next GX draw.
+ * Ours leaves a note in the game's drawing commands and does it when that is played.
  * The game sends its own "drawn up to here" mark after it and does not reuse the picture until
  * that mark comes back. */
 extern void (*xd_movie_quad)(const XdMovieTexture *picture, int x, int y, int w, int h);
+
+/* The picture that the 3DS's chip draws from may still be needed when the game is done with
+ * it: the game's mark comes back when its commands have been read. Set by the graphics part,
+ * called on the game's thread before texels are written to again or given back; returns when
+ * no draw needs them any more. */
+extern void (*xd_movie_wait)(const uint8_t *texels);
 
 /* ---- the colours ---- */
 

@@ -12,6 +12,7 @@
 
 #include "geo_state.h"
 #include "geo_vertex.h"
+#include "xd_pipe.h"
 
 namespace xdgeo {
 
@@ -36,6 +37,8 @@ class CommandSink {
   virtual void onBp(uint8_t /*reg*/, uint32_t /*value24*/) {}
   virtual void onXf(uint16_t /*addr*/, int /*words*/) {}
   virtual void onInvalidateVtx() {}
+  // The port's own command (xd_pipe.h), except for arrays, which are dealt with here.
+  virtual void onPort(uint8_t /*kind*/, const uint32_t /*values*/[3]) {}
 };
 
 class CommandReader {
@@ -56,6 +59,8 @@ class CommandReader {
   void setArray(int slot, const void* data, uint8_t stride, bool native);
 
   bool idle() const { return pending_.empty(); }
+  // The rest of a command that was cut will not come.
+  void drop() { pending_.clear(); }
 
   struct Errors {
     uint32_t badOpcode = 0;       // unknown command: the rest of that buffer was dropped

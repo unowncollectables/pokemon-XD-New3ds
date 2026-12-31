@@ -39,7 +39,7 @@ extern "C++" {
 template <class T> struct XdPort {
   void operator=(T v) const { xdPut(int(sizeof v), &v); }
 };
-struct XdPipe {
+struct GamePipe {
   XdPort<unsigned char> u8;
   XdPort<unsigned short> u16;
   XdPort<unsigned int> u32;
@@ -48,7 +48,7 @@ struct XdPipe {
   XdPort<int> s32;
   XdPort<float> f32;
 };
-static const XdPipe xdPipe = {};
+static const GamePipe xdPipe = {};
 }
 #define GXWGFifo xdPipe
 #else

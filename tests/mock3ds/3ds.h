@@ -31,7 +31,7 @@ enum GPU_GASMODE : u32 { GPU_PLAIN_DENSITY = 0 };
 enum GPU_TEXCOLOR : u32 { GPU_RGBA8, GPU_RGB8, GPU_RGBA5551, GPU_RGB565, GPU_RGBA4, GPU_LA8, GPU_HILO8, GPU_L8, GPU_A8, GPU_LA4, GPU_L4, GPU_A4, GPU_ETC1, GPU_ETC1A4 };
 enum GPU_TEXTURE_WRAP_PARAM : u32 { GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_BORDER, GPU_REPEAT, GPU_MIRRORED_REPEAT };
 enum GPU_TEXTURE_FILTER_PARAM : u32 { GPU_NEAREST, GPU_LINEAR };
-enum GPU_TEXTURE_MODE_PARAM : u32 { GPU_TEX_2D };
+enum GPU_TEXTURE_MODE_PARAM : u32 { GPU_TEX_2D = 0, GPU_TEX_PROJECTION = 3 };
 constexpr u32 GPU_TEXTURE_ETC1_PARAM = 1u << 5;
 constexpr u32 GPU_TEXTURE_MAG_FILTER(u32 v) { return v << 1; }
 constexpr u32 GPU_TEXTURE_MIN_FILTER(u32 v) { return v << 2; }
@@ -56,3 +56,19 @@ void* linearAlloc(size_t n);
 void* linearMemAlign(size_t n, size_t alignment);
 void linearFree(void* p);
 int GSPGPU_FlushDataCache(const void* p, u32 n);
+
+// The chip as a whole: video memory, events, moving pictures, the screens
+// (tests/screen/chip.cpp).
+void* vramAlloc(size_t n);
+void vramFree(void* p);
+enum GSPGPU_Event { GSPGPU_EVENT_VBlank0 = 2, GSPGPU_EVENT_PPF = 4, GSPGPU_EVENT_P3D = 5 };
+typedef void (*ThreadFunc)(void*);
+void gspSetEventCallback(GSPGPU_Event id, ThreadFunc cb, void* data, bool oneShot);
+enum GSPGPU_FramebufferFormat { GSP_RGBA8_OES = 0, GSP_BGR8_OES = 1 };
+enum gfxScreen_t { GFX_TOP = 0, GFX_BOTTOM = 1 };
+int gspPresentBuffer(unsigned screen, unsigned swap, const void* fbA, const void* fbB, u32 stride, u32 mode);
+enum GX_TRANSFER_FORMAT { GX_TRANSFER_FMT_RGBA8 = 0, GX_TRANSFER_FMT_RGB8 = 1 };
+constexpr u32 GX_BUFFER_DIM(u32 w, u32 h) { return h << 16 | (w & 0xFFFF); }
+constexpr u32 GX_TRANSFER_IN_FORMAT(u32 f) { return f << 8; }
+constexpr u32 GX_TRANSFER_OUT_FORMAT(u32 f) { return f << 12; }
+constexpr u32 GX_CMDLIST_FLUSH = 2;

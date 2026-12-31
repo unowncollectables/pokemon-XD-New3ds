@@ -104,7 +104,7 @@ def one(f):
         cmd += ["-I" + shim, "-I" + os.path.join(D, "include/hsd_ref")]
     cmd += ["-I" + os.path.join(HERE, "shim"), "-I" + os.path.join(LAYER, "include"), "-I" + os.path.abspath(o.gx), "-I" + os.path.join(D, "include")]
     for h in (os.path.join(LAYER, "include/xd_ptr32.h"), os.path.join(LAYER, "include/xd_compat.h"),
-              os.path.join(HERE, "shim/gx_standin.h")):
+              os.path.join(LAYER, "include/xd_gx.h")):
         cmd += ["-include", h]
     if f["source"] == "game/main.cpp":
         cmd.append("-Dmain=xd_game_main")

@@ -10,8 +10,18 @@
 #include "geo_frontend.h"
 #include "xd_movie_screen.h"
 
-// `pipe` is where the game's drawing commands go in, `front` reads them, and `gpu`
-// is what its draws end in.
-void xd_movie_use_gpu(xdgeo::WritePipe& pipe, xdgeo::GeometryFrontEnd& front, xdgeo::GeoCitro3d& gpu);
+// A picture goes into the game's drawing commands as a note (gx/xd_pipe.h,
+// XD_PORT_MOVIE), because the game records its commands and has them played later.
+// Whoever reads the commands calls xd_movie_play when the note comes out.
+//
+// `front` reads the commands, and `gpu` is what the draws end in.
+void xd_movie_use_gpu(xdgeo::GeometryFrontEnd& front, xdgeo::GeoCitro3d& gpu);
 // Before those go away.
 void xd_movie_stop_gpu();
+
+// Draws the picture of this note now. Everything read before it has to be drawn.
+// Afterwards nothing of the pixel state, the textures or the lighting is as it was.
+// Returns the texels that the 3DS's chip will read, or null if there was nothing to draw.
+const void* xd_movie_play(uint32_t number);
+// Notes that were overwritten before their turn came. None, if the game behaves as we think.
+uint32_t xd_movie_lost();

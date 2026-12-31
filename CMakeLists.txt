@@ -9,7 +9,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_compile_options(-Wall -Wextra -Werror "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-fno-rtti>")
+add_compile_options(-Wall -Wextra "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-fno-rtti>")
+if(NOT NINTENDO_3DS)
+  # The 3DS's compiler is another version, with new warnings of its own.
+  add_compile_options(-Werror)
+endif()
 
 # ---- The port -------------------------------------------------------------
 # Everything that needs no 3DS header, for the PC and the 3DS alike.
@@ -22,6 +26,7 @@ add_library(xd_port STATIC
   platform/n3ds/compat/xd_frsqrte.c
   platform/n3ds/compat/xd_fused.c
   platform/n3ds/compat/xd_kernels.c
+  platform/n3ds/compat/xd_matrix.c
   platform/n3ds/gx/depth_map.cpp
   platform/n3ds/gx/geo_batch.cpp
   platform/n3ds/gx/geo_cp.cpp
@@ -97,6 +102,25 @@ add_library(xd_movies STATIC
 target_include_directories(xd_movies PUBLIC platform/n3ds/movie)
 target_link_libraries(xd_movies PUBLIC xd_port xd_system)
 
+# The graphics on the 3DS: its start, the command player, and everything that ends
+# in calls of the 3DS's libraries. The PC builds them for the simulated 3DS.
+set(XD_SHADER ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/geo.v.pica)
+set(XD_LIGHT_SHADER ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/mat_light.pica)
+set(XD_JOINED_SHADER ${PROJECT_BINARY_DIR}/graphics.v.pica)
+execute_process(COMMAND ${CMAKE_COMMAND} -DSHADER=${XD_SHADER} -DLIGHT=${XD_LIGHT_SHADER} -DOUT=${XD_JOINED_SHADER}
+  -P ${PROJECT_SOURCE_DIR}/tools/join_shader.cmake COMMAND_ERROR_IS_FATAL ANY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/tools/join_shader.cmake ${XD_SHADER} ${XD_LIGHT_SHADER})
+set(XD_GRAPHICS_FILES
+  platform/n3ds/gx/geo_citro3d.cpp
+  platform/n3ds/gx/gfx_start.cpp
+  platform/n3ds/gx/gx_fifo.cpp
+  platform/n3ds/gx/mat_citro3d.cpp
+  platform/n3ds/gx/render.cpp
+  platform/n3ds/gx/render_screen.cpp
+  platform/n3ds/gx/tex_citro3d.cpp
+  platform/n3ds/movie/xd_movie_gpu.cpp)
+
 # Parts that need the game's own source or its sound library's. Neither is ours
 # and neither is here: XD_DECOMP names a checkout of the decompilation outside
 # this folder. It is only read; altered copies are written to the build folder.
@@ -132,22 +156,23 @@ endif()
 
 if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows. An
-  # early state of this tree was built that way, the present one not yet.
-  # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
-  target_sources(xd_port PRIVATE
-    platform/n3ds/audio/xd_out_ndsp.c
-    platform/n3ds/gx/geo_citro3d.cpp
-    platform/n3ds/gx/mat_citro3d.cpp
-    platform/n3ds/gx/tex_citro3d.cpp)
+  # early state of this tree was built that way. The present one compiles with a
+  # general ARM compiler and hasn't been tried with devkitPro's yet.
+  target_sources(xd_port PRIVATE platform/n3ds/audio/xd_out_ndsp.c)
   target_sources(xd_system PRIVATE
     platform/n3ds/os/ctr/main_ctr.c
     platform/n3ds/os/ctr/xd_host_ctr.c)
   target_sources(xd_movies PRIVATE
     platform/n3ds/movie/xd_movie_core2.c
-    platform/n3ds/movie/xd_movie_gpu.cpp
     platform/n3ds/movie/xd_movie_y2r.c)
   # The program's start (main_ctr.c) sets the movies' helpers up.
   target_link_libraries(xd_system PUBLIC xd_movies)
+
+  # The graphics. One shader draws everything; it is two files joined.
+  ctr_add_shader_library(graphics ${XD_JOINED_SHADER})
+  dkp_add_embedded_binary_library(graphics_shader graphics)
+  add_library(xd_graphics STATIC ${XD_GRAPHICS_FILES} platform/n3ds/gx/gx_vertex_calls.c platform/n3ds/gx/gfx_ctr.cpp)
+  target_link_libraries(xd_graphics PUBLIC xd_movies xd_port xd_system graphics_shader citro3d ctru m)
   if(XD_DECOMP)
     # Built from the player's own checkout, so only for the player's own use.
     # The game's files need enums of 4 bytes, and so does what they share.
@@ -156,14 +181,34 @@ if(NINTENDO_3DS)
     set_source_files_properties(${XD_SOUND_LIBRARY} PROPERTIES COMPILE_OPTIONS
       "-w;-Wno-int-conversion;-Wno-implicit-function-declaration;-Wno-incompatible-pointer-types")
     target_link_libraries(xd_sound_library PUBLIC xd_port xd_system)
+
+    # The game's graphics library, which turns its calls into commands. It writes
+    # them to our rings instead of the GameCube's hardware (tools/fix_gx.py).
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(XD_GX_LIBRARY ${PROJECT_BINARY_DIR}/gx-library)
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/fix_gx.py
+      ${XD_DECOMP} ${XD_GX_LIBRARY} COMMAND_ERROR_IS_FATAL ANY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tools/fix_gx.py)
+    file(GLOB XD_GX_LIBRARY_FILES ${XD_GX_LIBRARY}/*.c)
+    add_library(xd_gx_library STATIC ${XD_GX_LIBRARY_FILES})
+    target_include_directories(xd_gx_library PRIVATE platform/n3ds/gx/library platform/n3ds/include ${XD_DECOMP}/include)
+    target_compile_options(xd_gx_library PRIVATE -w -fno-short-enums -fno-strict-aliasing -fwrapv
+      -include ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/library/xd_gx_library.h)
+    target_link_libraries(xd_gx_library PUBLIC xd_graphics)
   endif()
 
   # Draws the game's fixed color set-ups with made-up colors and checks the pixels.
   ctr_add_shader_library(setups_v tests/materials/n3ds/setups.v.pica)
   dkp_add_embedded_binary_library(setups_shader setups_v)
-  add_executable(material_setups tests/materials/n3ds/main.cpp)
+  add_executable(material_setups tests/materials/n3ds/main.cpp platform/n3ds/gx/mat_citro3d.cpp)
   target_link_libraries(material_setups PRIVATE xd_port setups_shader citro3d ctru m)
   ctr_create_3dsx(material_setups)
+
+  # Draws a made-up room through the whole renderer and checks its pictures.
+  add_executable(graphics_test tests/screen/n3ds/main.cpp tests/textures/gen_images.cpp)
+  target_include_directories(graphics_test PRIVATE tests/geo tests/materials tests/textures)
+  target_link_libraries(graphics_test PRIVATE xd_graphics)
+  ctr_create_3dsx(graphics_test)
   return()
 endif()
 
@@ -225,7 +270,6 @@ set_tests_properties(textures_second_decoder PROPERTIES FIXTURES_REQUIRED textur
 
 # Geometry. The 3DS part is built against stand-ins for the 3DS libraries, and
 # its draws run through a small model of the 3DS's vertex hardware.
-set(XD_SHADER ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/geo.v.pica)
 add_library(geometry_rig STATIC
   platform/n3ds/gx/geo_citro3d.cpp
   tests/geo/pica_sim.cpp)
@@ -267,6 +311,32 @@ add_executable(test_depth_fog tests/gx/depth_fog_test.cpp)
 target_link_libraries(test_depth_fog PRIVATE geometry_rig material_state)
 add_test(NAME depth_and_fog COMMAND test_depth_fog ${XD_SHADER})
 
+# Whole pictures: from the game's drawing commands to the screen of a simulated 3DS,
+# held against a software GameCube. The start-up, the command player and the system
+# layer are the program's own; only the 3DS's libraries are stand-ins.
+add_library(simulated_3ds STATIC
+  ${XD_GRAPHICS_FILES}
+  tests/geo/pica_sim.cpp
+  tests/screen/chip.cpp)
+target_include_directories(simulated_3ds PUBLIC tests/geo tests/materials tests/screen tests/mock3ds)
+target_link_libraries(simulated_3ds PUBLIC xd_movies texture_samples)
+add_executable(test_pictures tests/screen/test_pictures.cpp)
+target_link_libraries(test_pictures PRIVATE simulated_3ds)
+foreach(part room special limits)
+  add_test(NAME pictures_${part} COMMAND test_pictures ${XD_JOINED_SHADER} ${part})
+endforeach()
+foreach(set RANGE 7)
+  add_test(NAME pictures_materials_${set} COMMAND test_pictures ${XD_JOINED_SHADER} materials ${set})
+endforeach()
+add_executable(test_frames tests/screen/test_frames.cpp tests/system/host_virtual.c tests/system/fake_disc.c)
+target_link_libraries(test_frames PRIVATE simulated_3ds)
+target_include_directories(test_frames PRIVATE tests/system)
+target_link_options(test_frames PRIVATE -Wl,--wrap=xd_host_wait)
+add_test(NAME pictures_frames COMMAND test_frames ${XD_JOINED_SHADER})
+add_executable(test_room_program tests/screen/n3ds/on_pc.cpp)
+target_link_libraries(test_room_program PRIVATE simulated_3ds)
+add_test(NAME pictures_room_program COMMAND test_room_program ${XD_JOINED_SHADER})
+
 # Exact and fast math
 add_executable(test_fused tests/math/test_fused.cpp)
 add_executable(test_sqrt tests/math/test_sqrt.c)
@@ -274,6 +344,9 @@ foreach(name test_fused test_sqrt)
   target_link_libraries(${name} PRIVATE xd_port m)
   target_compile_options(${name} PRIVATE -ffp-contract=off)
 endforeach()
+add_executable(test_matrix tests/math/test_matrix.c)
+target_link_libraries(test_matrix PRIVATE xd_port m)
+add_test(NAME math_matrix COMMAND test_matrix)
 add_test(NAME math_fused COMMAND test_fused)
 add_test(NAME math_square_root COMMAND test_sqrt)
 add_test(NAME math_header COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
@@ -448,12 +521,18 @@ if(XD_DECOMP)
     add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
     add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
       --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
+    # The game's own drawing code and picture loop, on the simulated 3DS
+    add_test(NAME pictures_game_source COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+      --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS} --shader ${XD_JOINED_SHADER})
+    set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77)
     # The game's own movie player on the decoder
     add_test(NAME movies_game_source COMMAND Python3::Interpreter
       ${PROJECT_SOURCE_DIR}/tests/movies/game_source/run_movie_tests.py --work ${PROJECT_BINARY_DIR}/game-files)
     set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
-    set_tests_properties(system_game_source tables_game_source movies_game_source PROPERTIES FIXTURES_REQUIRED game_files)
-    set_tests_properties(tables_game_source movies_game_source PROPERTIES PROCESSORS 4)
+    set_tests_properties(system_game_source tables_game_source movies_game_source pictures_game_source
+      PROPERTIES FIXTURES_REQUIRED game_files)
+    set_tests_properties(tables_game_source movies_game_source pictures_game_source PROPERTIES PROCESSORS 4)
   endif()
 
   # The game's own save code, as on a 3DS and as on a GameCube, reads converted saves.
@@ -473,6 +552,8 @@ if(XD_DECOMP)
     ${PROJECT_BINARY_DIR}/math-header-game ${XD_DECOMP})
   add_test(NAME math_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/compare_with_game.sh
     ${XD_DECOMP} ${PROJECT_BINARY_DIR}/math-game)
+  add_test(NAME math_matrix_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/math/compare_matrix.py ${XD_DECOMP} ${PROJECT_BINARY_DIR}/math-matrix-game)
   add_test(NAME math_policy COMMAND Python3::Interpreter
     ${PROJECT_SOURCE_DIR}/tools/fused_policy.py check ${XD_DECOMP})
 endif()

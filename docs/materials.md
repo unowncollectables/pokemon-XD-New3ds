@@ -251,7 +251,7 @@ copy filter (a slight vertical blur) is left out.
   quaternion, a constant view vector). `mat_frag_spec` and its table are ready;
   that shader and the citro3d side are **not written**.
 
-- **Not written:** the piece that joins textures, plans and draws into one renderer.
+- The piece that joins textures, plans and draws is `render.cpp`: [Start-up and picture loop](graphics-start.md).
 
 ## 5. Different from the earlier research
 

@@ -9,7 +9,7 @@ static inline u32 xd_module_sections(const u8* file) { return xd_be32(file + 0x0
  * for is the module's zeroed memory. *code: holds instructions. */
 static inline u8* xd_module_section(u8* file, u8* bss, u32 i, u32* size, int* code) {
     if (i >= xd_module_sections(file))
-        xd_fatal("Module %u names section %u of %u", xd_be32(file), i, xd_module_sections(file));
+        xd_fatal("Module %u names section %u of %u", (unsigned)xd_be32(file), (unsigned)i, (unsigned)xd_module_sections(file));
     const u8* e = file + xd_be32(file + 0x10) + i * 8;
     u32 off = xd_be32(e);
     *size = xd_be32(e + 4);

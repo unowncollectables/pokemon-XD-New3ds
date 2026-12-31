@@ -5,6 +5,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <sstream>
 
 namespace sim {
@@ -13,13 +14,13 @@ bool roundTo24 = false;
 int instructions = 0, maxExecuted = 0;
 long linearBytes = 0;
 std::vector<std::string> problems;
+void problem(const std::string& s) { for (auto& p : problems) if (p == s) return; problems.push_back(s); }
 
 namespace {
 
 long linearLimit = std::numeric_limits<long>::max();
 const float kNan = std::numeric_limits<float>::quiet_NaN();
 
-void problem(const std::string& s) { for (auto& p : problems) if (p == s) return; problems.push_back(s); }
 
 // 1 sign, 7 exponent, 16 mantissa bits.
 float f24(float v) {
@@ -31,20 +32,26 @@ float f24(float v) {
 }
 
 enum Kind { kIn, kTemp, kUnif, kOut };
-struct Src { Kind kind; int index; bool rel; int swz[4]; bool neg; };
+struct Src { Kind kind; int index; int rel; int swz[4]; bool neg; };  // rel: 1 a0.x, 2 aL
 struct Dst { Kind kind; int index; bool mask[4]; bool a0; };
-struct Ins { std::string op; Dst d; Src s[3]; int n = 0; int boolReg = 0; int jumpElse = 0, jumpEnd = 0; int line = 0; };
+struct Ins { std::string op; Dst d; Src s[3]; int n = 0; int boolReg = 0, loopReg = 0; int jumpElse = 0, jumpEnd = 0; int line = 0; };
 
 std::vector<Ins> code;
 std::map<std::string, std::pair<int, int>> fvecs;   // name -> first, size
-std::map<std::string, int> bools, aliases;
+std::map<std::string, int> bools, aliases, ints;
 std::map<std::string, std::pair<int, std::string>> outs;  // name -> slot, semantic
-float unif[96][4];
-bool boolUnif[16];
-float fixedAttr[12][4];
-C3D_AttrInfo attr;
-C3D_BufInfo buf;
-Draw pendingState;
+// What a draw takes from the registers. The chip gets a copy with each draw.
+struct State {
+  float unif[96][4];
+  bool boolUnif[16];
+  int loop[4][3];                  // times less one, first, step
+  float fixedAttr[12][4];
+  C3D_AttrInfo attr;
+  C3D_BufInfo buf;
+  Draw rest;
+};
+State now_;    // being set
+const State* st = &now_;  // of the draw that runs
 DVLE_s dvle;
 DVLB_s dvlb{&dvle};
 shaderInstance_s inst;
@@ -71,7 +78,7 @@ bool regName(const std::string& n, Kind& k, int& i) {
 }
 
 bool parseSrc(std::string t, Src& s, int line) {
-  s.rel = false;
+  s.rel = 0;
   s.neg = t[0] == '-';
   if (s.neg) t = t.substr(1);
   std::string sw;
@@ -84,7 +91,8 @@ bool parseSrc(std::string t, Src& s, int line) {
   if (br != std::string::npos) {
     std::string in = t.substr(br + 1, t.size() - br - 2);
     t = t.substr(0, br);
-    if (in.rfind("a0.x", 0) == 0) { s.rel = true; in = in.size() > 4 ? in.substr(5) : "0"; }
+    if (in.rfind("a0.x", 0) == 0) { s.rel = 1; in = in.size() > 4 ? in.substr(5) : "0"; }
+    else if (in.rfind("aL", 0) == 0) { s.rel = 2; in = in.size() > 2 ? in.substr(3) : "0"; }
     off = atoi(in.c_str());
   }
   auto f = fvecs.find(t);
@@ -110,17 +118,17 @@ void checkOperands(const Ins& i) {
   if (i.d.a0 && i.op != "mova") problem("a0 written by something else than mova" + at);
 }
 
-struct Regs { float in[16][4], tmp[16][4], out[7][4]; int a0; int n; };
+struct Regs { float in[16][4], tmp[16][4], out[7][4]; int a0, aL, left; int n; };
 
 void fetch(const Src& s, const Regs& r, float o[4]) {
   const float* p;
-  int i = s.index + (s.rel ? r.a0 : 0);
+  int i = s.index + (s.rel == 1 ? r.a0 : s.rel == 2 ? r.aL : 0);
   switch (s.kind) {
     case kIn: p = r.in[i]; break;
     case kTemp: p = r.tmp[i]; break;
     default:
       if (i < 0 || i > 95) { problem("uniform address out of range"); i = 0; }
-      p = unif[i];
+      p = st->unif[i];
   }
   for (int k = 0; k < 4; k++) o[k] = s.neg ? -p[s.swz[k]] : p[s.swz[k]];
 }
@@ -129,8 +137,14 @@ void run(Regs& r) {
   for (size_t pc = 0; pc < code.size();) {
     const Ins& i = code[pc];
     r.n++;
-    if (i.op == "ifu") { pc = boolUnif[i.boolReg] ? pc + 1 : size_t(i.jumpElse); continue; }
+    if (i.op == "ifu") { pc = st->boolUnif[i.boolReg] ? pc + 1 : size_t(i.jumpElse); continue; }
     if (i.op == "else") { r.n--; pc = size_t(i.jumpEnd); continue; }
+    if (i.op == "for") { r.left = st->loop[i.loopReg][0]; r.aL = st->loop[i.loopReg][1]; pc++; continue; }
+    if (i.op == "endfor") {
+      r.n--;
+      if (r.left-- > 0) { r.aL += st->loop[i.loopReg][2]; pc = size_t(i.jumpElse); } else pc++;
+      continue;
+    }
     if (i.op == "end") return;
     float a[3][4] = {};
     for (int k = 0; k < i.n; k++) fetch(i.s[k], r, a[k]);
@@ -141,6 +155,7 @@ void run(Regs& r) {
     else if (i.op == "add") for (int k = 0; k < 4; k++) v[k] = f24(a[0][k] + a[1][k]);
     else if (i.op == "max") for (int k = 0; k < 4; k++) v[k] = a[0][k] > a[1][k] ? a[0][k] : a[1][k];
     else if (i.op == "min") for (int k = 0; k < 4; k++) v[k] = a[0][k] < a[1][k] ? a[0][k] : a[1][k];
+    else if (i.op == "slt") for (int k = 0; k < 4; k++) v[k] = a[0][k] < a[1][k];
     else if (i.op == "mad") for (int k = 0; k < 4; k++) v[k] = f24(f24(a[0][k] * a[1][k]) + a[2][k]);
     else if (i.op == "dp3" || i.op == "dp4") {
       float s = 0;
@@ -159,29 +174,36 @@ int fmtBytes(GPU_FORMATS f) { return f == GPU_FLOAT ? 4 : f == GPU_SHORT ? 2 : 1
 
 void loadVertex(uint32_t index, Regs& r) {
   for (auto& reg : r.in) for (float& c : reg) c = kNan;
-  for (int i = 0; i < attr.count; i++) if (attr.a[i].fixed) for (int k = 0; k < 4; k++) r.in[attr.a[i].reg][k] = f24(fixedAttr[i][k]);
-  for (int b = 0; b < buf.count; b++) {
-    const u8* p = buf.b[b].data + size_t(index) * buf.b[b].stride;
+  for (int i = 0; i < st->attr.count; i++) if (st->attr.a[i].fixed) for (int k = 0; k < 4; k++) r.in[st->attr.a[i].reg][k] = f24(st->fixedAttr[i][k]);
+  for (int b = 0; b < st->buf.count; b++) {
+    const u8* at = st->buf.b[b].data + size_t(index) * st->buf.b[b].stride;
+    size_t whole = 0;
+    for (int c = 0; c < st->buf.b[b].attribs; c++) {
+      const int id = int(st->buf.b[b].perm >> (4 * c) & 15), size = id < st->attr.count ? fmtBytes(st->attr.a[id].fmt) : 1;
+      whole = ((whole + size_t(size) - 1) & ~size_t(size - 1)) + size_t(size) * size_t(id < st->attr.count ? st->attr.a[id].comps : 0);
+    }
+    const u8* p = static_cast<const u8*>(asSeenByChip(at, whole));
+    if (!p) return;
     size_t off = 0;
-    for (int c = 0; c < buf.b[b].attribs; c++) {
-      const int id = int(buf.b[b].perm >> (4 * c) & 15);
-      if (id >= attr.count || attr.a[id].fixed) { problem("buffer names an attribute without a loader"); continue; }
-      const int size = fmtBytes(attr.a[id].fmt);
+    for (int c = 0; c < st->buf.b[b].attribs; c++) {
+      const int id = int(st->buf.b[b].perm >> (4 * c) & 15);
+      if (id >= st->attr.count || st->attr.a[id].fixed) { problem("buffer names an attribute without a loader"); continue; }
+      const int size = fmtBytes(st->attr.a[id].fmt);
       off = (off + size - 1) & ~size_t(size - 1);
-      if ((reinterpret_cast<uintptr_t>(p) + off) % size) problem("unaligned attribute");
-      float* o = r.in[attr.a[id].reg];
+      if ((reinterpret_cast<uintptr_t>(at) + off) % size) problem("unaligned attribute");
+      float* o = r.in[st->attr.a[id].reg];
       const float dflt[4] = {0, 0, 0, 1};
       for (int k = 0; k < 4; k++) {
-        if (k >= attr.a[id].comps) { o[k] = dflt[k]; continue; }
+        if (k >= st->attr.a[id].comps) { o[k] = dflt[k]; continue; }
         const u8* e = p + off + k * size;
-        switch (attr.a[id].fmt) {
+        switch (st->attr.a[id].fmt) {
           case GPU_BYTE: o[k] = float(int8_t(*e)); break;
           case GPU_UNSIGNED_BYTE: o[k] = float(*e); break;
           case GPU_SHORT: { int16_t v; memcpy(&v, e, 2); o[k] = v; break; }
           case GPU_FLOAT: { float v; memcpy(&v, e, 4); o[k] = f24(v); break; }
         }
       }
-      off += size_t(size) * attr.a[id].comps;
+      off += size_t(size) * st->attr.a[id].comps;
     }
   }
 }
@@ -198,8 +220,8 @@ double storedDepth(const Draw& d, double zOverW, double w) {
 bool loadShader(const char* path) {
   std::ifstream f(path);
   if (!f) return false;
-  code.clear(); fvecs.clear(); bools.clear(); aliases.clear(); outs.clear();
-  int nextF = 0, nextB = 0, line = 0;
+  code.clear(); fvecs.clear(); bools.clear(); aliases.clear(); outs.clear(); ints.clear();
+  int nextF = 0, nextB = 0, nextI = 0, line = 0;
   std::vector<int> open;
   std::string l;
   bool inProc = false;
@@ -210,18 +232,29 @@ bool loadShader(const char* path) {
     std::istringstream ss(l);
     std::string w;
     ss >> w;
-    if (w == ".fvec") {
-      std::string n; ss >> n;
+    if (w == ".fvec" || w == ".bool" || w == ".ivec") {  // one name or several
+     std::string names;
+     std::getline(ss, names);
+     std::istringstream list(names);
+     for (std::string n; std::getline(list, n, ',');) {
+      n = strip(n);
+      if (w == ".bool") {
+        bools[n] = nextB++;
+        if (nextB > 15) problem("more than 15 bool uniforms; the assembler keeps the last");
+        continue;
+      }
+      if (w == ".ivec") {
+        ints[n] = nextI++;
+        if (nextI > 4) problem("more than 4 integer uniforms");
+        continue;
+      }
       int size = 1;
       const size_t br = n.find('[');
       if (br != std::string::npos) { size = atoi(n.c_str() + br + 1); n = n.substr(0, br); }
       fvecs[n] = {nextF, size};
       nextF += size;
       if (nextF > 96) problem("more than 96 float uniforms");
-    } else if (w == ".bool") {
-      std::string n; ss >> n;
-      bools[n] = nextB++;
-      if (nextB > 16) problem("more than 16 bool uniforms");
+     }
     } else if (w == ".out") {
       std::string n, sem; ss >> n >> sem;
       const int slot = int(outs.size());
@@ -241,6 +274,11 @@ bool loadShader(const char* path) {
       if (open.empty()) { inProc = false; continue; }
       const int o = open.back();
       open.pop_back();
+      if (o >= 0 && code[size_t(o)].op == "for") {
+        Ins e; e.op = "endfor"; e.line = line; e.loopReg = code[size_t(o)].loopReg; e.jumpElse = o + 1;
+        code.push_back(e);
+        continue;
+      }
       if (o < 0) code[size_t(-o - 1)].jumpEnd = int(code.size()); else code[size_t(o)].jumpElse = int(code.size());
     } else if (inProc) {
       Ins i; i.op = w; i.line = line;
@@ -255,6 +293,15 @@ bool loadShader(const char* path) {
         i.boolReg = b->second;
         open.push_back(int(code.size()));
         if (open.size() > 8) problem("ifs nested deeper than 8");
+        code.push_back(i);
+        continue;
+      }
+      if (w == "for") {
+        auto n = ints.find(args[0]);
+        if (n == ints.end()) { problem("unknown integer " + args[0]); return false; }
+        i.loopReg = n->second;
+        for (int o : open) if (o >= 0 && code[size_t(o)].op == "for") problem("loop in a loop");
+        open.push_back(int(code.size()));
         code.push_back(i);
         continue;
       }
@@ -276,7 +323,7 @@ bool loadShader(const char* path) {
     } else { problem("unknown line: " + l); return false; }
   }
   instructions = 0;
-  for (auto& i : code) instructions += i.op != "else";
+  for (auto& i : code) instructions += i.op != "else" && i.op != "endfor";
   if (instructions > 512) problem("more than 512 instructions");
   return true;
 }
@@ -293,32 +340,89 @@ int shaderProgramSetVsh(shaderProgram_s*, DVLE_s*) { return 0; }
 s8 shaderInstanceGetUniformLocation(shaderInstance_s*, const char* n) {
   auto f = fvecs.find(n);
   if (f != fvecs.end()) return s8(f->second.first);
+  auto i = ints.find(n);
+  if (i != ints.end()) return s8(0x60 + i->second);  // as libctru numbers the registers
   auto b = bools.find(n);
-  return b == bools.end() ? s8(-1) : s8(b->second);
+  return b == bools.end() ? s8(-1) : s8(0x68 + b->second);
 }
 
-namespace { std::map<void*, size_t> blocks; }
+// ---- Memory the chip can read ----
+
+namespace {
+struct Block { size_t bytes; std::vector<u8> seen; };  // `seen`: what the chip finds there
+std::map<uintptr_t, Block> blocks;
+uintptr_t heapAt;
+size_t heapBytes;
+bool strict;
+
+std::map<uintptr_t, Block>::iterator blockOf(const void* p) {
+  const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+  auto it = blocks.upper_bound(a);
+  if (it == blocks.begin()) return blocks.end();
+  --it;
+  return a < it->first + it->second.bytes ? it : blocks.end();
+}
+
+// The first gap that is large enough, in the memory the test has set aside.
+void* place(size_t n, size_t align) {
+  uintptr_t at = (heapAt + align - 1) & ~(align - 1);
+  for (auto& b : blocks) {
+    if (at + n <= b.first) break;
+    at = (b.first + b.second.bytes + align - 1) & ~(align - 1);
+  }
+  return at + n <= heapAt + heapBytes ? reinterpret_cast<void*>(at) : nullptr;
+}
+}  // namespace
+
+void sim::useHeap(void* at, size_t bytes) {
+  heapAt = reinterpret_cast<uintptr_t>(at);
+  heapBytes = bytes;
+  strict = true;
+}
+const void* sim::asSeenByChip(const void* p, size_t n) {
+  if (!strict) return p;
+  auto it = blockOf(p);
+  if (it == blocks.end()) { problem("the chip reads memory that is not there for it"); return nullptr; }
+  const size_t off = size_t(reinterpret_cast<uintptr_t>(p) - it->first);
+  if (off + n > it->second.bytes) { problem("the chip reads past the end of a piece of memory"); return nullptr; }
+  return it->second.seen.data() + off;
+}
+u8* sim::writtenByChip(void* p, size_t n) { return const_cast<u8*>(static_cast<const u8*>(asSeenByChip(p, n))); }
+void sim::flushAll() { for (auto& b : blocks) memcpy(b.second.seen.data(), reinterpret_cast<void*>(b.first), b.second.bytes); }
+
 void* linearAlloc(size_t n) { return linearMemAlign(n, 16); }
 void* linearMemAlign(size_t n, size_t align) {
   if (linearBytes + long(n) > linearLimit) return nullptr;
   const size_t room = (n + align - 1) & ~(align - 1);
-  void* p = aligned_alloc(align, room);
+  void* p = heapBytes ? place(room, align) : aligned_alloc(align, room);
+  if (!p) return nullptr;
   memset(p, 0xCD, room);
-  blocks[p] = n;
+  Block& b = blocks[reinterpret_cast<uintptr_t>(p)];
+  b.bytes = n;
+  if (strict) b.seen.assign(n, 0xA5);
   linearBytes += long(n);
   return p;
 }
 void linearFree(void* p) {
-  auto it = blocks.find(p);
+  auto it = blocks.find(reinterpret_cast<uintptr_t>(p));
   if (it == blocks.end()) { problem("linearFree of something else"); return; }
-  linearBytes -= long(it->second);
+  linearBytes -= long(it->second.bytes);
   blocks.erase(it);
-  free(p);
+  if (!heapBytes) free(p);
 }
-int GSPGPU_FlushDataCache(const void*, u32) { return 0; }
+int GSPGPU_FlushDataCache(const void* p, u32 n) {
+  if (!strict) return 0;
+  auto it = blockOf(p);
+  const size_t off = it == blocks.end() ? 0 : size_t(reinterpret_cast<uintptr_t>(p) - it->first);
+  if (it == blocks.end() || off + n > it->second.bytes) { problem("a flush of other memory"); return -1; }
+  memcpy(it->second.seen.data() + off, p, n);
+  return 0;
+}
 
-C3D_AttrInfo* C3D_GetAttrInfo() { return &attr; }
-C3D_BufInfo* C3D_GetBufInfo() { return &buf; }
+// ---- Registers ----
+
+C3D_AttrInfo* C3D_GetAttrInfo() { return &now_.attr; }
+C3D_BufInfo* C3D_GetBufInfo() { return &now_.buf; }
 void AttrInfo_Init(C3D_AttrInfo* a) { a->count = 0; }
 int AttrInfo_AddLoader(C3D_AttrInfo* a, int reg, GPU_FORMATS f, int comps) {
   if (a->count >= 12) { problem("more than 12 attributes"); return -1; }
@@ -330,49 +434,57 @@ int AttrInfo_AddFixed(C3D_AttrInfo* a, int reg) {
   a->a[a->count] = {reg, true, GPU_FLOAT, 4};
   return a->count++;
 }
-void C3D_FixedAttribSet(int id, float x, float y, float z, float w) { float* f = fixedAttr[id]; f[0] = x; f[1] = y; f[2] = z; f[3] = w; }
+void C3D_FixedAttribSet(int id, float x, float y, float z, float w) { float* f = now_.fixedAttr[id]; f[0] = x; f[1] = y; f[2] = z; f[3] = w; }
 void BufInfo_Init(C3D_BufInfo* b) { b->count = 0; }
 int BufInfo_Add(C3D_BufInfo* b, const void* d, ptrdiff_t stride, int attribs, u64 perm) {
   if (b->count >= 12) { problem("more than 12 buffers"); return -1; }
   if (stride > 255) problem("stride over 255");
-  bool linear = false;
-  auto it = blocks.upper_bound(const_cast<void*>(d));
-  if (it != blocks.begin()) { --it; linear = static_cast<const u8*>(d) < static_cast<u8*>(it->first) + it->second; }
-  if (!linear) problem("vertex data outside linear memory");
+  if (blockOf(d) == blocks.end()) problem("vertex data outside linear memory");
   b->b[b->count] = {static_cast<const u8*>(d), int(stride), attribs, perm};
   return b->count++;
 }
 namespace { C3D_FVec written[96]; }
 C3D_FVec* C3D_FVUnifWritePtr(GPU_SHADER_TYPE, int loc, int n) {
-  if (loc < 0 || loc + n > 96) problem("uniform write out of range");
+  if (loc < 0 || loc + n > 96) { problem("uniform write out of range"); loc = 0; }
   return written + loc;
 }
-void C3D_BoolUnifSet(GPU_SHADER_TYPE, int loc, bool v) { boolUnif[loc] = v; }
+void sim::setLoop(int loc, int times, int first, int step) {
+  if (loc < 0x60 || loc > 0x63) { problem("integer uniform out of range"); return; }
+  int* l = now_.loop[loc - 0x60];
+  l[0] = times; l[1] = first; l[2] = step;
+}
+void C3D_BoolUnifSet(GPU_SHADER_TYPE, int loc, bool v) {
+  if (loc < 0x68 || loc > 0x77) { problem("bool uniform out of range"); return; }
+  now_.boolUnif[loc - 0x68] = v;
+}
 void C3D_BindProgram(shaderProgram_s*) {}
 void C3D_SetViewport(u32 x, u32 y, u32 w, u32 h) {
-  pendingState.vx = int(x); pendingState.vy = int(y); pendingState.vw = int(w); pendingState.vh = int(h);
-  pendingState.scissorOn = false;
+  Draw& d = now_.rest;
+  d.vx = int(x); d.vy = int(y); d.vw = int(w); d.vh = int(h);
+  d.scissorOn = false;
 }
 void C3D_SetScissor(GPU_SCISSORMODE m, u32 l, u32 t, u32 r, u32 b) {
-  pendingState.scissorOn = m == GPU_SCISSOR_NORMAL;
-  pendingState.sx0 = int(l); pendingState.sy0 = int(t); pendingState.sx1 = int(r); pendingState.sy1 = int(b);
+  Draw& d = now_.rest;
+  d.scissorOn = m == GPU_SCISSOR_NORMAL;
+  d.sx0 = int(l); d.sy0 = int(t); d.sx1 = int(r); d.sy1 = int(b);
 }
-void C3D_CullFace(GPU_CULLMODE c) { pendingState.cull = c; }
-void C3D_DepthMap(bool z, float s, float o) { pendingState.wBuffer = !z; pendingState.depthScale = f24(s); pendingState.depthOffset = f24(o); }
+void C3D_CullFace(GPU_CULLMODE c) { now_.rest.cull = c; }
+void C3D_DepthMap(bool z, float s, float o) { now_.rest.wBuffer = !z; now_.rest.depthScale = f24(s); now_.rest.depthOffset = f24(o); }
 
-void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices) {
-  if (type != C3D_UNSIGNED_SHORT) problem("index type");
-  for (int i = 0; i < 96; i++) { const C3D_FVec& u = written[i]; unif[i][0] = f24(u.x); unif[i][1] = f24(u.y); unif[i][2] = f24(u.z); unif[i][3] = f24(u.w); }
-  Draw d = pendingState;
-  const u16* idx = static_cast<const u16*>(indices);
+namespace {
+// Runs the shader on the vertices of one draw.
+Draw run(const State& state, int count, const void* indices) {
+  st = &state;
+  Draw d = state.rest;
+  const u16* idx = static_cast<const u16*>(asSeenByChip(indices, size_t(count) * 2));
   std::map<u16, Out> done;
-  for (int i = 0; i < count; i++) {
+  for (int i = 0; idx && i < count; i++) {
     auto it = done.find(idx[i]);
     if (it == done.end()) {
       Regs r;
       for (auto& t : r.tmp) for (float& c : t) c = kNan;
       for (auto& t : r.out) for (float& c : t) c = kNan;
-      r.a0 = 0; r.n = 0;
+      r.a0 = r.aL = r.left = 0; r.n = 0;
       loadVertex(idx[i], r);
       run(r);
       if (r.n > maxExecuted) maxExecuted = r.n;
@@ -384,5 +496,17 @@ void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices)
     d.idx.push_back(idx[i]);
     d.v.push_back(it->second);
   }
-  draws.push_back(std::move(d));
+  st = &now_;
+  return d;
+}
+}  // namespace
+
+std::function<void(std::function<Draw()>)> sim::later;
+
+void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices) {
+  if (type != C3D_UNSIGNED_SHORT) problem("index type");
+  for (int i = 0; i < 96; i++) { const C3D_FVec& u = written[i]; float* f = now_.unif[i]; f[0] = f24(u.x); f[1] = f24(u.y); f[2] = f24(u.z); f[3] = f24(u.w); }
+  if (!sim::later) { draws.push_back(run(now_, count, indices)); return; }
+  auto taken = std::make_shared<State>(now_);
+  sim::later([taken, count, indices] { return run(*taken, count, indices); });
 }

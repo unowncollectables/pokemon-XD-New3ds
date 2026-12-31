@@ -11,6 +11,7 @@
 
 #include "mat_citro3d.h"
 #include "tex_citro3d.h"
+#include "xd_pipe.h"
 
 using namespace xdgeo;
 
@@ -18,7 +19,6 @@ namespace {
 
 constexpr float kFrameW = 640, kFrameH = 480;
 
-WritePipe* s_pipe;
 GeometryFrontEnd* s_front;
 GeoCitro3d* s_gpu;
 C3D_Tex s_tex;  // citro3d keeps a pointer to the one that was bound last
@@ -85,12 +85,23 @@ void pixelState() {
   xdgx::mat_c3d_fog(nullptr, xdgx::GxFog{}, xdgx::FOG_NORMAL);
 }
 
+// Rectangles whose turn hasn't come yet. The game has 4 movies at most and gives
+// each a new picture only when the mark behind the last one has come back.
+struct Waiting { XdMovieTexture t; int x, y, w, h; uint32_t number; };
+constexpr uint32_t kNotes = 64;
+Waiting s_note[kNotes];
+uint32_t s_notes, s_lost;
+
+// The game records its drawing layer by layer and has it played later, so this
+// only leaves a note in the stream, in the right place among the game's draws.
 void quad(const XdMovieTexture* t, int x, int y, int w, int h) {
   if (w <= 0 || h <= 0) return;
-  // What the game has drawn so far comes first.
-  s_pipe->flush();
-  s_front->flush();
+  const uint32_t number = s_notes++;
+  s_note[number % kNotes] = {*t, x, y, w, h, number};
+  xd_put_port(XD_PORT_MOVIE, number, 0, 0);
+}
 
+void draw(const XdMovieTexture* t, int x, int y, int w, int h) {
   // A builder of its own: the game's one remembers what lies in the depth buffer.
   static BatchBuilder builder;
   static const GpuState state = frameState();
@@ -121,16 +132,24 @@ void quad(const XdMovieTexture* t, int x, int y, int w, int h) {
 
 }  // namespace
 
-void xd_movie_use_gpu(WritePipe& pipe, GeometryFrontEnd& front, GeoCitro3d& gpu) {
-  s_pipe = &pipe;
+void xd_movie_use_gpu(GeometryFrontEnd& front, GeoCitro3d& gpu) {
   s_front = &front;
   s_gpu = &gpu;
   xd_movie_quad = quad;
 }
 
+const void* xd_movie_play(uint32_t number) {
+  if (!s_front) return nullptr;
+  const Waiting& n = s_note[number % kNotes];
+  if (n.number != number) { s_lost++; return nullptr; }
+  draw(&n.t, n.x, n.y, n.w, n.h);
+  return n.t.texels;
+}
+
+uint32_t xd_movie_lost() { return s_lost; }
+
 void xd_movie_stop_gpu() {
   xd_movie_quad = nullptr;
-  s_pipe = nullptr;
   s_front = nullptr;
   s_gpu = nullptr;
 }

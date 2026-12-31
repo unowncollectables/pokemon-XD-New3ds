@@ -106,7 +106,7 @@ void GeoCitro3d::setColor(const float mul[4], const float add[4]) {
 }
 
 // `base` is the first vertex of the run, `cpu` its generated coordinates.
-void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const cpu[kTexUnits]) {
+void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const cpu[kTexUnits], const float* colors) {
   const Mesh& m = *b.mesh;
   C3D_AttrInfo* ai = C3D_GetAttrInfo();
   C3D_BufInfo* bi = C3D_GetBufInfo();
@@ -130,7 +130,8 @@ void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const 
   };
   int extra[kTexUnits];
   stream(kRegPos, m.pos, true, 0, 0, 0, 1);
-  stream(kRegClr, m.clr[0], true, 255, 255, 255, 255);
+  const int own = colors ? AttrInfo_AddLoader(ai, kRegClr, GPU_FLOAT, 4) : -1;
+  if (!colors) stream(kRegClr, m.clr[0], true, 255, 255, 255, 255);
   stream(kRegSlot, m.slot, true, 0, 0, 0, 1);
   for (int u = 0; u < kTexUnits; u++) {
     extra[u] = -1;
@@ -151,6 +152,7 @@ void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const 
     i += count;
   }
   for (int u = 0; u < kTexUnits; u++) if (extra[u] >= 0) BufInfo_Add(bi, cpu[u], 12, 1, u64(extra[u]));
+  if (own >= 0) BufInfo_Add(bi, colors, 16, 1, u64(own));
 }
 
 void GeoCitro3d::setUniforms(const DrawBatch& b) {
@@ -179,7 +181,7 @@ void GeoCitro3d::setUniforms(const DrawBatch& b) {
   }
 }
 
-bool GeoCitro3d::draw(const DrawBatch& b) {
+bool GeoCitro3d::draw(const DrawBatch& b, const float* colors) {
   const Mesh& m = *b.mesh;
   const u8* base;
   const u16* indices;
@@ -211,8 +213,18 @@ bool GeoCitro3d::draw(const DrawBatch& b) {
     GSPGPU_FlushDataCache(cpu[u], n);
   }
 
+  float* own = nullptr;
+  if (colors) {
+    // The shader takes a vertex's colour as 0..255.
+    const u32 n = b.sub.vertexCount * 4;
+    own = (float*)scratch(n * 4);
+    if (!own) { failedDraws++; return false; }
+    for (u32 i = 0; i < n; i++) own[i] = colors[i] * 255.0f;
+    GSPGPU_FlushDataCache(own, n * 4);
+  }
+
   C3D_BindProgram(&program_);
-  setAttributes(b, base, cpu);
+  setAttributes(b, base, cpu, own);
   setUniforms(b);
   // Setting the viewport switches citro3d's scissor off, so the order matters.
   C3D_SetViewport(b.viewport.x, b.viewport.y, b.viewport.w, b.viewport.h);

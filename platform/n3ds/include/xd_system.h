@@ -63,6 +63,12 @@ unsigned xd_gc_address(const void* p);
  * then stops with the address in the message. */
 void xd_rel_set_resolver(void* (*resolve)(unsigned gc_address, int is_store));
 
+/* The graphics part sets this, to notice when something it has converted has been
+ * replaced. Called on the game's thread when the game pushes a range out of its
+ * cache, which it does before the graphics chip may see it, and when a disc read
+ * or a copy from sound memory is complete. */
+extern void (*xd_memory_written)(const void* p, size_t bytes);
+
 /* ---- sound memory ----------------------------------------------------- */
 #define XD_ARAM_SIZE 0x01000000u
 /* The 16 MB block standing in for auxiliary RAM. Offset 0 = ARAM address 0. */

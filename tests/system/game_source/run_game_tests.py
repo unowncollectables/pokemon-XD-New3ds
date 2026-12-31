@@ -7,8 +7,8 @@
                                 link them with the layer and run the tests
 
 DIR after --decomp is a checkout of Pokemon-XD-Decomp outside this repository.
-It is copied to the work folder, and tools/fix_32bit.py, fix_unaligned.py and
-fix_movies.py run on the copy. All of the game's portable files are linked into one x86 test
+It is copied to the work folder, and tools/fix_32bit.py, fix_unaligned.py,
+fix_movies.py and fix_drawing.py run on the copy. All of the game's portable files are linked into one x86 test
 program together with the layer. Everything that belongs to other parts of the
 port (graphics, sound, matrix math) is linked as a function that stops with its
 own name, so a test can only pass on code that really ran. No disc, no game

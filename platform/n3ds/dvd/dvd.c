@@ -50,6 +50,7 @@ static void op_done(xd_irq* irq) {
     (void)irq;
     DVDFileInfo* fi = s_active;
     s_active = NULL;
+    if (s_op.read && xd_memory_written) xd_memory_written(s_op.addr, s_op.length);
     if (s_cancel) {
         s_cancel = 0;
         complete(fi, DVD_STATE_CANCELED, DVD_RESULT_CANCELED);

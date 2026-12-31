@@ -62,16 +62,15 @@ the game's own way into its sound streams.
 3. `os/ctr/main_ctr.c` calls `xd_movie_use_y2r()` and `xd_movie_use_core2()` before the game
    starts. Each returns nonzero if the 3DS says no. That is written to the log, and the processor, or the
    game's own thread, then does the work: the picture is right, but it will be slow.
-4. Whoever starts the graphics calls `xd_movie_use_gpu(pipe, front, gpu)` with its three parts: the pipe
-   the game writes drawing commands to, the `GeometryFrontEnd` that reads them, and the `GeoCitro3d` they end in.
-   **Nobody does yet:** the port has no graphics start-up. Without the call the first movie stops the game
-   and says so.
+4. `gx/gfx_start.cpp` calls `xd_movie_use_gpu(front, gpu)` when the graphics start. Without it the first movie stops
+   the game and says so.
 
 ### The rectangle
 
 `xd_movie_quad(picture, x, y, w, h)` is described in `xd_movie_screen.h`. What `xd_movie_gpu.cpp` makes of it:
 
-- It hands on every command the game has written so far, so that those draws come first.
+- It leaves a note among the commands the game writes. When the note's turn comes, `xd_movie_play` draws the picture
+  between the draws before and after it. 64 notes are kept; an older one is left out and counted (`xd_movie_lost`).
 - The rectangle goes through the game's own screen mapping: 640 by 480 pixels onto the top screen or into a
   texture, whichever `BatchBuilder::config.target` names. The game's original asks for the whole frame,
   whatever viewport and scissor were set, and so does this.
@@ -84,14 +83,10 @@ the game's own way into its sound streams.
 - Pixel state, texture unit 0 and the vertex settings are changed. A `BatchConsumer` has to set all of its own for
   each draw anyway.
 
-### What the graphics part still owes
+### When a picture's memory is free again
 
-- **A start-up** that makes those three parts, and a frame loop round them.
-- **A `BatchConsumer`** that joins materials and textures to the game's draws. Movies don't need it, everything else does.
-- **The game's mark** (`GSgfxLayer::tokenMark`), which has to come back only after the GPU is done. The game
-  reuses a picture's memory as soon as it does.
-- **The copy of a drawn picture into a texture.** A screen in a room needs it: the game draws the movie, then copies it
-  with its usual call.
+The game reuses it once its mark (`GSgfxLayer::tokenMark`) is back, and marks come back when they are read. So before the decoder
+writes into a texture that the 3DS's chip may still be drawing from, `xd_movie_wait` waits for the chip.
 
 ## A damaged movie
 

@@ -25,10 +25,17 @@ short THPGXYuv2RgbDraw(unsigned char* y, unsigned char* u, unsigned char* v, sho
 void OSReport(const char* text, ...) { std::printf("  report: %s\n", text); }
 void xd_fatal(const char* text, ...) { std::printf("  stopped: %s\n", text); std::exit(1); }
 }
-// The game's drawing layer, of which the movie part only asks a mark.
+// The commands the game writes, until they are played.
+static uint8_t written[0x10000];
+extern "C" {
+XdPipe xd_pipe = {written, written + sizeof written};
+void xd_pipe_turn(const uint8_t*, unsigned) { std::printf("  stopped: more commands than the test has room for\n"); std::exit(1); }
+void xd_pipe_sync(void) {}
+}
+// The game's drawing layer, of which the movie part only asks a mark: a command as well.
 struct GSgfxLayer { unsigned short tokenMark(); };
 static size_t drawnAtMark;
-unsigned short GSgfxLayer::tokenMark() { drawnAtMark = sim::draws.size(); return 77; }
+unsigned short GSgfxLayer::tokenMark() { xd_put8(0x61); xd_put32(0x4700004Du); return 77; }
 
 struct Rgb { double c[3]; };
 struct Image {
@@ -197,18 +204,28 @@ struct World final : BatchConsumer {
     seen.push_back(b);
     return false;
   }
+  void onPort(uint8_t kind, const uint32_t v[3]) override {
+    CHECK(kind == XD_PORT_MOVIE, "a movie's note");
+    if (xd_movie_play(v[0])) played++;
+  }
+  void onBp(uint8_t reg, uint32_t v) override { if (reg == 0x47 && v == 77) drawnAtMark = sim::draws.size(); }
+  int played = 0;
 };
 struct Game {
   World w;
   GeometryFrontEnd front{w};
-  WritePipe pipe{&front.reader};
   explicit Game() {
     uint32_t dummy = 0;
     if (!w.c3d.init(&dummy, 4)) { std::printf("shader setup failed\n"); std::exit(1); }
-    xd_movie_use_gpu(pipe, front, w.c3d);
+    xd_movie_use_gpu(front, w.c3d);
+  }
+  // What the game has written so far comes to its turn.
+  void play() {
+    front.reader.feed(written, size_t(xd_pipe.at - written));
+    xd_pipe.at = written;
   }
   ~Game() { xd_movie_stop_gpu(); front.dropCache(); w.c3d.exit(); }
-  // A triangle of a scene seen in perspective, as the game writes it. It stays in the pipe.
+  // A triangle of a scene seen in perspective, as the game writes it.
   void triangle(float distance) {
     ref::Bytes s;
     ref::Format f;
@@ -223,7 +240,7 @@ struct Game {
     s.bp(0x40, 1u | 3u << 1 | 1u << 4);
     s.u8(0x90); s.u16(3);
     for (int i = 0; i < 3; i++) { s.f32(float(i)); s.f32(float(i & 1)); s.f32(-distance); s.u32(0xFFFFFFFF); }
-    for (uint8_t b : s.b) pipe.u8 = b;
+    for (uint8_t b : s.b) xd_put8(b);
   }
 };
 
@@ -269,6 +286,8 @@ int main(int argc, char** argv) {
       sim::draws.clear();
       const int binds = mock.binds;
       show(f, key, at);
+      CHECK(sim::draws.empty(), "nothing is drawn when the game records it");
+      g.play();
       CHECK(sim::draws.size() == 1 && mock.binds == binds + 1, "one draw, its texture bound for it");
       if (sim::draws.empty()) return;
       checkState();
@@ -296,10 +315,9 @@ int main(int argc, char** argv) {
       g.w.seen.clear();
       sim::draws.clear();
       g.triangle(50);
-      CHECK(sim::draws.empty(), "the first draw still waits");
       if (movie) show(*films[0], planes[0], {240, 184, 160, 112});
       g.triangle(400);
-      g.pipe.flush();
+      g.play();
       g.front.flush();
       return g.w.seen;
     };
@@ -314,6 +332,17 @@ int main(int argc, char** argv) {
             a.depth.offset == b.depth.offset && a.depth.wBuffer == b.depth.wBuffer && a.notes == b.notes, "draw %zu is what it is without the movie", i);
     }
 
+    // A note that is older than the 64 the port keeps can't be drawn any more; it is counted, not guessed.
+    testName = "too many at once";
+    {
+      Game late;
+      sim::draws.clear();
+      const uint32_t lost = xd_movie_lost();
+      for (int i = 0; i < 70; i++) show(*films[0], planes[0], {i, 0, 160, 112});
+      late.play();
+      CHECK(late.w.played == 64 && xd_movie_lost() - lost == 6, "%d drawn, %u lost", late.w.played, xd_movie_lost() - lost);
+    }
+
     // Without memory for its corners the picture is left out and counted.
     testName = "no memory";
     {
@@ -321,6 +350,7 @@ int main(int argc, char** argv) {
       sim::draws.clear();
       sim::resetLinearLimit(sim::linearBytes);
       show(*films[0], planes[0], {0, 0, 640, 480});
+      poor.play();
       sim::resetLinearLimit(-1);
       CHECK(sim::draws.empty() && poor.w.c3d.failedDraws == 1, "left out and counted");
     }

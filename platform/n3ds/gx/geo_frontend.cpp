@@ -8,6 +8,8 @@ namespace {
 constexpr uint32_t kRestless = 3;        // changes ...
 constexpr uint32_t kRestlessSpan = 30;   // ... each within this many frames of the last
 
+constexpr int kMaxPasses = 16;           // more than any material takes
+
 void bitsOfFormat(const CpState& cp, uint16_t& arrays) {
   arrays = 0;
   auto add = [&](uint32_t fetch, int slot) { if (fetch >= 2) arrays |= uint16_t(1u << slot); };
@@ -24,7 +26,8 @@ GeometryFrontEnd::~GeometryFrontEnd() { dropCache(); }
 
 void GeometryFrontEnd::emit(const Mesh& m) {
   for (const SubMesh& s : m.subs) {
-    for (int pass = 0; pass < 8; pass++) {
+    out_.beginRun(state, m, s);
+    for (int pass = 0; pass < kMaxPasses; pass++) {
       UnitBinding units[kTexUnits];
       out_.bindUnits(state, units);
       const DrawBatch* b = batches.build(state, m, s, units);

@@ -37,7 +37,7 @@ All paths are under `platform/n3ds/` unless they say otherwise.
 | `hooks/portxd_original.c` | Extras of the PC port, each answered so the game does what the original does. |
 | `compat/xd_runtime.c`, `xd_missing.c` | Small compiler leftovers; the calls that are not written and stop. |
 | `tests/system/` | The tests, the made-up machine and disc they run on, and the tests with the game's own code. |
-| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling, and `fix_movies.py` after them ([movies](movies.md)). |
+| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling, then `fix_movies.py` ([movies](movies.md)) and `fix_drawing.py` ([graphics](graphics-start.md)). |
 | `tools/gen_dol_map.py` | Makes the address list for `dol.c` and `os_rel.c` on the builder's machine. |
 
 ## Tests
@@ -55,10 +55,10 @@ clock only moves when somebody waits, with a made-up disc.
 
 The last one needs `XD_DECOMP`, and `XD_GX_HEADERS` set to a folder with `dolphin/gx.h` and
 `dolphin/mtx.h` (Aurora's include folder was used), both outside this repository. Before it,
-`game_files_compile` copies the decomp's source to the build folder, runs the three `fix_*.py` tools
+`game_files_compile` copies the decomp's source to the build folder, runs the four `fix_*.py` tools for the game's files
 on the copy and compiles it, for this test and the ones of the [data tables](tables.md) and the
 [movies](movies.md). The test links all 516 portable game files, which leaves out the three that the movie part replaces; without the tools 483 of them compile. XD's own `main()` then
-runs from its first line through its heap set-up until it asks the graphics part for something. Its
+runs from its first line through its heap set-up until it asks the graphics part for something, which this test hasn't. Its
 thread system, file reader, controller reader and memory card code run on made-up files: 3,000
 threads made and finished, chained reads, four saves and a load.
 
@@ -116,7 +116,7 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 - Anything in `os/ctr/`: refresh timing, SD speed, sleep and HOME, restart, memory sizes. The New 3DS must give the program 40 MB of ordinary and 64 MB of linear memory.
 - The ARM stack switch. It compiles; only the x86 ones ran.
 - Reading the player's real disc files. Tests use made-up ones in the same formats.
-- Anything after the first graphics call at start-up, other than the pieces the tests call one by one.
+- The real `main()` after its first graphics call. Its drawing and its picture loop run in [a test of their own](graphics-start.md).
 
 ## Next
 

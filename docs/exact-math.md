@@ -113,6 +113,7 @@ Nothing was copied. Facts, names and numbers only.
 |---|---|
 | `gc_fused.h` | the decomp's `include/game/gc_fused.h`, for the seven names and where it asks for a fused double, and every file in the map |
 | `xd_fused.c`, `test_sqrt.c` | the well-known method of rounding to odd, written from general knowledge; Aurora's square-root estimate table, to measure its error in a scratch test that is not included |
+| `xd_matrix.c` | [its own list](graphics-start.md) |
 | `xd_kernels.c` | the decomp's `mtx_base.cpp`, for what the function has to return |
 | `vfp11_estimate.py` | ARM DDI 0274 (VFP11 manual) and GCC's `vfp11.md`, for the timings |
 | `exact-math-map.tsv` | the decomp's sources; it names files, functions and lines and quotes none |

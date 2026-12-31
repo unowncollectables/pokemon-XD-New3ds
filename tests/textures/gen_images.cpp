@@ -351,7 +351,7 @@ Palettized gxPalettize(const Bitmap& b, GxFormat f, GxTlutFormat tf)
 
 Bitmap shrink(const Bitmap& b)
 {
-    Bitmap o = blank(std::max(1u, b.w / 2), std::max(1u, b.h / 2));
+    Bitmap o = blank(std::max<u32>(1, b.w / 2), std::max<u32>(1, b.h / 2));
     for (u32 y = 0; y < o.h; y++) {
         for (u32 x = 0; x < o.w; x++) {
             u32 s[4] = {0, 0, 0, 0};

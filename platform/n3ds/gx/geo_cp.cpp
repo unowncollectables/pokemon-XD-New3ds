@@ -48,6 +48,19 @@ size_t CommandReader::parse(const uint8_t* p, size_t n, bool inList) {
     const size_t left = n - at;
     if (op == kOpNop) { at++; continue; }
 
+    if (op == XD_PORT_COMMAND && !inList) {
+      if (left < 14) return at;
+      const uint8_t kind = p[at + 1];
+      const uint32_t v[3] = {be32(p + at + 2), be32(p + at + 6), be32(p + at + 10)};
+      at += 14;
+      if (kind == XD_PORT_ARRAY) {
+        const uint32_t slot = v[0] >> 8;
+        if (slot < uint32_t(kArraySlots)) setArray(int(slot), resolve_ ? resolve_(resolveUser_, v[1]) : reinterpret_cast<const uint8_t*>(uintptr_t(v[1])), uint8_t(v[0]), true);
+      } else {
+        sink_.onPort(kind, v);
+      }
+      continue;
+    }
     if (op & 0x80) {
       if (op >= 0xC0) goto bad;
       if (left < 3) return at;
@@ -112,7 +125,6 @@ size_t CommandReader::parse(const uint8_t* p, size_t n, bool inList) {
   bad:
     errors.badOpcode++;
     errors.lastBadOpcode = op;
-    (void)inList;
     return n;
   }
   return at;

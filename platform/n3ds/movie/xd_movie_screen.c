@@ -4,6 +4,7 @@
 #include <string.h>
 
 void (*xd_movie_quad)(const XdMovieTexture *, int, int, int, int);
+void (*xd_movie_wait)(const uint8_t *);
 
 /* ---- the colours, by processor ---- */
 
@@ -83,10 +84,15 @@ void xd_movie_screen_fill(const XdMovieJob *j)
     s_by->wrote(j->texels, (size_t)j->tex_width * j->height * 3);
 }
 
+static void not_needed(const Slot *s)
+{
+    if (s->texels && xd_movie_wait) xd_movie_wait(s->texels);
+}
+
 void xd_movie_screen_clear(void)
 {
     unsigned i;
-    for (i = 0; i < SLOTS; i++) if (s_slot[i].texels) s_by->release(s_slot[i].texels);
+    for (i = 0; i < SLOTS; i++) if (s_slot[i].texels) not_needed(&s_slot[i]), s_by->release(s_slot[i].texels);
     memset(s_slot, 0, sizeof s_slot);
 }
 
@@ -119,6 +125,7 @@ int xd_movie_screen_reserve(const uint8_t *key, unsigned width, unsigned height,
     if (!s) s = find(NULL);
     if (!s) /* the one drawn longest ago is left over from a movie that has ended */
         for (s = s_slot, i = 1; i < SLOTS; i++) if (s_time - s_slot[i].used > s_time - s->used) s = &s_slot[i];
+    not_needed(s);
     if (s->bytes != bytes) {
         if (s->texels) s_by->release(s->texels);
         memset(s, 0, sizeof *s);

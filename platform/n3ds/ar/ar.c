@@ -38,7 +38,10 @@ static void copy(const ARQRequest* r, u32 at, u32 n) {
     if (aram + at + n > XD_ARAM_SIZE) xd_fatal("Sound memory request outside its 16 MB: %08X + %X", (u32)aram, r->length);
     u8* a = xd_aram() + aram + at;
     if (r->type == ARQ_TYPE_MRAM_TO_ARAM) memcpy(a, (const u8*)r->source + at, n);
-    else memcpy((u8*)r->dest + at, a, n);
+    else {
+        memcpy((u8*)r->dest + at, a, n);
+        if (xd_memory_written) xd_memory_written((u8*)r->dest + at, n);
+    }
 }
 
 static void step(xd_irq* irq) {

@@ -21,6 +21,8 @@ namespace xdgeo {
 class BatchConsumer {
  public:
   virtual ~BatchConsumer() = default;
+  // A run of a mesh is about to be drawn, in as many passes as draw() asks for.
+  virtual void beginRun(const GpuState&, const Mesh&, const SubMesh&) {}
   // Which generated coordinate feeds each texture unit for the coming draw. The
   // texture and TEV side knows; see UnitBinding.
   virtual void bindUnits(const GpuState& st, UnitBinding units[kTexUnits]) = 0;
@@ -31,6 +33,9 @@ class BatchConsumer {
   // A kept mesh is about to go away or change; drop the GPU copy behind mesh.gpu.
   virtual void releaseMesh(const Mesh&) {}
   virtual void onBp(uint8_t, uint32_t) {}
+  virtual void onXf(uint16_t, int) {}
+  // The port's own command, in its place between the draws.
+  virtual void onPort(uint8_t, const uint32_t[3]) {}
 };
 
 class GeometryFrontEnd final : public CommandSink {
@@ -82,6 +87,8 @@ class GeometryFrontEnd final : public CommandSink {
   void onListEnd() override;
   void onBeforeStateChange() override;
   void onBp(uint8_t reg, uint32_t v) override;
+  void onXf(uint16_t addr, int words) override { out_.onXf(addr, words); }
+  void onPort(uint8_t kind, const uint32_t v[3]) override { onBeforeStateChange(); out_.onPort(kind, v); }
 
   void emit(const Mesh& m);
   bool matches(const Entry& e) const;

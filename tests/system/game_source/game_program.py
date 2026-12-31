@@ -15,13 +15,13 @@ GCC = subprocess.check_output(["gcc", "-dumpversion"], text=True).strip().split(
 
 def compile_game(decomp, gx, work, align=False):
     """Leaves in the work folder: changed-source, the parts of the checkout that
-    are needed after the three fix tools; objects, its files with debug information."""
+    are needed after the four fix tools; objects, its files with debug information."""
     shutil.rmtree(work, ignore_errors=True)
     copy = os.path.join(work, "changed-source")
     for part in ("src/game", "include"):
         shutil.copytree(os.path.join(decomp, part), os.path.join(copy, part))
     shutil.copy(os.path.join(decomp, "configure.py"), copy)
-    for fix in ("fix_32bit.py", "fix_unaligned.py", "fix_movies.py"):
+    for fix in ("fix_32bit.py", "fix_unaligned.py", "fix_movies.py", "fix_drawing.py"):
         subprocess.check_call([sys.executable, os.path.join(TOOLS, fix), copy])
     subprocess.check_call([sys.executable, os.path.join(HERE, "compile_game.py"), "--decomp", copy, "--gx", gx,
                            "--out", os.path.join(work, "objects"), "--gcc", "--", "-fno-pic", "-fno-stack-protector",
@@ -80,6 +80,9 @@ def link(sources, game, out, include=()):
     stub = os.path.join(out, "stubs.s")
     with open(stub, "w") as f:
         for i, n in enumerate(lost):
+            if n == "xd_pipe":  # a full ring: the first byte ends in xd_pipe_turn, which stops
+                f.write('.data\n.globl xd_pipe\nxd_pipe: .long 0, 0\n')
+                continue
             f.write(f'.section .rodata\nn{i}: .asciz "{n}"\n.text\n.globl "{n}"\n"{n}": pushl $n{i}\n call t_not_ours\n')
         f.write('.section .note.GNU-stack,"",@progbits\n')
     subprocess.check_call(["gcc", "-m32", "-c", stub, "-o", stub + ".o"])

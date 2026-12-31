@@ -69,7 +69,7 @@ void xd_music_read_done(XdMusic *m, uint32_t ticket, int ok)
     int c;
     if (!ok) m->failed = 1;
     if (--s->reads_left > 0) return;
-    for (c = 0; c < m->info.channels; c++) {
+    for (c = 0; c < m->info.channels && c < 2; c++) { /* never more; said for the compiler */
         const unsigned in = s->first % 14;
         s->ps[c] = s->mem[c][0];
         s->tail_samples = 0;

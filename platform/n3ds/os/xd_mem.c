@@ -70,12 +70,17 @@ u8* xd_aram(void) {
  * CPUs writes the game's memory: the storage thread's reads are kept coherent
  * by the hardware. Throwing lines away for DCInvalidateRange would lose data,
  * so none of these touch the cache. The graphics and sound parts flush their
- * own buffers when they hand them to the GPU or DSP. */
-void DCInvalidateRange(void* a, u32 n) { (void)a, (void)n; }
-void DCFlushRange(void* a, u32 n) { (void)a, (void)n; }
-void DCStoreRange(void* a, u32 n) { (void)a, (void)n; }
-void DCFlushRangeNoSync(void* a, u32 n) { (void)a, (void)n; }
-void DCStoreRangeNoSync(void* a, u32 n) { (void)a, (void)n; }
+ * own buffers when they hand them to the GPU or DSP. But the graphics part has
+ * to know that something may have changed. */
+void (*xd_memory_written)(const void* p, size_t bytes);
+static void written(const void* a, u32 n) {
+    if (n && xd_memory_written) xd_memory_written(a, n);
+}
+void DCInvalidateRange(void* a, u32 n) { written(a, n); }
+void DCFlushRange(void* a, u32 n) { written(a, n); }
+void DCStoreRange(void* a, u32 n) { written(a, n); }
+void DCFlushRangeNoSync(void* a, u32 n) { written(a, n); }
+void DCStoreRangeNoSync(void* a, u32 n) { written(a, n); }
 void DCTouchRange(void* a, u32 n) { (void)a, (void)n; }
 void DCZeroRange(void* a, u32 n) {
     uintptr_t from = (uintptr_t)a & ~(uintptr_t)31;

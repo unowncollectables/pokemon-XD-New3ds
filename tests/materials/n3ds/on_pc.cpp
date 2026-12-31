@@ -8,11 +8,7 @@
 #include <vector>
 
 // ---- what main.cpp needs beyond tests/mock3ds
-enum { GFX_TOP, GFX_BOTTOM, GFX_LEFT, KEY_START = 8, C3D_FRAME_SYNCDRAW = 1, C3D_CLEAR_ALL = 3, C3D_DEFAULT_CMDBUF_SIZE = 0x40000 };
-enum { GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8, GX_TRANSFER_FMT_RGBA8 = 0, GX_TRANSFER_FMT_RGB8 = 1 };
-constexpr u32 GX_BUFFER_DIM(u32 w, u32 h) { return h << 16 | w; }
-constexpr u32 GX_TRANSFER_IN_FORMAT(u32 v) { return v << 8; }
-constexpr u32 GX_TRANSFER_OUT_FORMAT(u32 v) { return v << 12; }
+enum { GFX_LEFT, KEY_START = 8, C3D_FRAME_SYNCDRAW = 1, C3D_CLEAR_ALL = 3, C3D_DEFAULT_CMDBUF_SIZE = 0x40000 };
 struct C3D_RenderTarget { struct { void* colorBuf; } frameBuf; };
 struct C3D_Mtx { float left, right, bottom, top; };
 
@@ -41,15 +37,15 @@ static bool R_SUCCEEDED(int r) { return r >= 0; }
 static std::vector<std::vector<uint64_t>> s_memory;   // freed when the program is over
 void* linearAlloc(size_t n) { s_memory.emplace_back(n / 8 + 1); return s_memory.back().data(); }
 
-static void C3D_Init(int) {}
-static void C3D_Fini() {}
+bool C3D_Init(size_t) { return true; }
+void C3D_Fini() {}
 static C3D_RenderTarget* C3D_RenderTargetCreate(int, int, int, int) { return &s_target; }
 static void C3D_RenderTargetSetOutput(C3D_RenderTarget*, int, int, u32) {}
 static void C3D_RenderTargetClear(C3D_RenderTarget*, int, u32 color, u32) { for (u32& p : s_screen) p = color; }
-static void C3D_FrameBegin(int) {}
+bool C3D_FrameBegin(u8) { return true; }
 static void C3D_FrameDrawOn(C3D_RenderTarget*) {}
-static void C3D_FrameEnd(int) { s_frames++; }
-static void C3D_SyncDisplayTransfer(u32* from, u32, u32* to, u32, u32) { memcpy(to, from, 240 * 400 * 4); }
+void C3D_FrameEnd(u8) { s_frames++; }
+void C3D_SyncDisplayTransfer(u32* from, u32, u32* to, u32, u32) { memcpy(to, from, 240 * 400 * 4); }
 static void Mtx_OrthoTilt(C3D_Mtx* m, float l, float r, float b, float t, float, float, bool) { *m = {l, r, b, t}; }
 static void C3D_FVUnifMtx4x4(GPU_SHADER_TYPE, int, const C3D_Mtx* m) { s_view = *m; }
 static bool C3D_TexInit(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR) { t->data = linearAlloc(size_t(w) * h * 4); return true; }

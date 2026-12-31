@@ -1,7 +1,7 @@
 # The one build file for the whole tree. Every part of the port is added here,
 # so that everything on main is compiled and tested together.
 cmake_minimum_required(VERSION 3.20)
-project(xd_new3ds LANGUAGES C CXX)
+project(xd_new3ds LANGUAGES C CXX ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -19,6 +19,7 @@ add_library(xd_port STATIC
   platform/n3ds/audio/xd_sound.c
   platform/n3ds/audio/xd_voice.c
   platform/n3ds/audio/xd_wave.c
+  platform/n3ds/compat/xd_frsqrte.c
   platform/n3ds/compat/xd_fused.c
   platform/n3ds/compat/xd_kernels.c
   platform/n3ds/gx/depth_map.cpp
@@ -49,6 +50,33 @@ target_include_directories(xd_port PUBLIC
 set_source_files_properties(platform/n3ds/compat/xd_fused.c platform/n3ds/compat/xd_kernels.c
   PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 
+# What the game asks of the console's own software: threads, memory, time,
+# screen refresh, controllers, disc, memory card. Its headers carry the names of
+# the console's, so they stay out of the other parts' way.
+add_library(xd_system STATIC
+  platform/n3ds/ar/ar.c
+  platform/n3ds/card/card.c
+  platform/n3ds/card/card_fs.c
+  platform/n3ds/compat/xd_missing.c
+  platform/n3ds/compat/xd_runtime.c
+  platform/n3ds/dvd/dol.c
+  platform/n3ds/dvd/dol_map.c
+  platform/n3ds/dvd/dvd.c
+  platform/n3ds/dvd/xd_disc.c
+  platform/n3ds/hooks/portxd_original.c
+  platform/n3ds/os/gsthread.c
+  platform/n3ds/os/os_misc.c
+  platform/n3ds/os/os_rel.c
+  platform/n3ds/os/os_time.c
+  platform/n3ds/os/xd_ctx.S
+  platform/n3ds/os/xd_mem.c
+  platform/n3ds/os/xd_sched.c
+  platform/n3ds/pad/pad.c
+  platform/n3ds/pad/pad_core.c
+  platform/n3ds/si/gba.c
+  platform/n3ds/vi/vi.c)
+target_include_directories(xd_system PUBLIC platform/n3ds/include)
+
 if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
   # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
@@ -57,6 +85,9 @@ if(NINTENDO_3DS)
     platform/n3ds/gx/geo_citro3d.cpp
     platform/n3ds/gx/mat_citro3d.cpp
     platform/n3ds/gx/tex_citro3d.cpp)
+  target_sources(xd_system PRIVATE
+    platform/n3ds/os/ctr/main_ctr.c
+    platform/n3ds/os/ctr/xd_host_ctr.c)
   return()
 endif()
 
@@ -64,8 +95,10 @@ endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   # The tests run with memory and undefined-behavior checking.
   set(XD_CHECKS -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
-  target_compile_options(xd_port PUBLIC ${XD_CHECKS})
-  target_link_options(xd_port PUBLIC ${XD_CHECKS})
+  foreach(part xd_port xd_system)
+    target_compile_options(${part} PUBLIC ${XD_CHECKS})
+    target_link_options(${part} PUBLIC ${XD_CHECKS})
+  endforeach()
 endif()
 
 enable_testing()
@@ -183,6 +216,33 @@ if(XD_FFMPEG)
   set_tests_properties(sound_second_decoder PROPERTIES FIXTURES_REQUIRED sound_dump)
 endif()
 
+# System layer. Its tests run on a made-up machine with a made-up disc, each in
+# a process of its own; then once more with real threads, clock and files.
+set(XD_SYSTEM_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/run_tests.py)
+add_executable(test_system
+  tests/system/fake_disc.c
+  tests/system/host_virtual.c
+  tests/system/stand_ins.c
+  tests/system/test_card.c
+  tests/system/test_disc.c
+  tests/system/test_gsthread.c
+  tests/system/test_io.c
+  tests/system/test_main.c
+  tests/system/test_rel.c
+  tests/system/test_sched.c
+  tests/system/test_time.c)
+target_link_libraries(test_system PRIVATE xd_system)
+add_executable(test_system_threads
+  tests/system/host_pthread.c
+  tests/system/stand_ins.c
+  tests/system/threads_main.c)
+target_link_libraries(test_system_threads PRIVATE xd_system Threads::Threads)
+add_test(NAME system COMMAND ${XD_SYSTEM_RUN} --program $<TARGET_FILE:test_system>)
+add_test(NAME system_real_threads COMMAND ${XD_SYSTEM_RUN} --program $<TARGET_FILE:test_system_threads>)
+add_test(NAME system_other_processors COMMAND ${XD_SYSTEM_RUN} --others ${PROJECT_BINARY_DIR}/system-others)
+# These count real time, so nothing else runs beside them.
+set_tests_properties(system_real_threads PROPERTIES RUN_SERIAL TRUE)
+
 # Tests with the game's own source. That source is not ours
 # and is not here: XD_DECOMP names a checkout of the decompilation outside this
 # folder. Altered copies are written to the build folder only.
@@ -229,6 +289,16 @@ if(XD_DECOMP)
   target_include_directories(material_census PRIVATE tests/materials)
   target_link_libraries(material_census PRIVATE xd_port ${XD_CENSUS_DIR}/libgamemat.a Threads::Threads)
   add_test(NAME material_census_game_source COMMAND material_census plain 4 40)
+
+  # The system layer under the game's own thread, file, controller and save code.
+  # It needs graphics headers that are not ours either.
+  set(XD_GX_HEADERS "" CACHE PATH "Aurora's include folder, for the system layer's game-source test")
+  if(XD_GX_HEADERS)
+    add_test(NAME system_game_source COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
+      --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS} --work ${PROJECT_BINARY_DIR}/system-game)
+    set_tests_properties(system_game_source PROPERTIES PROCESSORS 4)
+  endif()
 
   add_test(NAME math_header_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
     ${PROJECT_BINARY_DIR}/math-header-game ${XD_DECOMP})

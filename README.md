@@ -20,6 +20,7 @@ don't open issues asking for game files, and don't attach any.
 | `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/gx/` | [Materials](docs/materials.md): color mixing, lighting, blending, fog and heat haze as 3DS settings | Tested on a PC. Heat haze is approximate, and highlights per pixel have no shader yet. Not built for the 3DS yet |
 | `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
+| `platform/n3ds/` `os/`, `vi/`, `pad/`, `si/`, `dvd/`, `ar/`, `card/`, `hooks/` | [System layer](docs/system.md): threads, memory, time, screen timing, controls, disc files and memory cards, as the game expects them | Tested on a PC, with the game's own thread, file and save code too. Its 3DS side has never run. Movies stop the game, and a save won't load on a GameCube |
 | `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player and 3DS output | Tested on a PC, never heard on a 3DS. Not joined to the game's sound library yet, and has no reverb |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
 | `tests/` | Tests that run on a PC with made-up data | Working |
@@ -34,7 +35,7 @@ called instead of pretending to work.
 
 There is one source tree and one build. On Linux, or in WSL on Windows, with
 CMake 3.20 or newer, a C and C++ compiler, Python 3 with numpy, and Git
-(and ffmpeg for one more check of the sound decoder):
+(and ffmpeg and clang for two more checks):
 
 ```sh
 tools/test.sh
@@ -43,7 +44,9 @@ tools/test.sh
 That builds everything and runs every test together. It doesn't make a 3DS
 program yet. With `XD_DECOMP` set to a checkout of the public decompilation,
 kept outside this folder, it also runs the game's own drawing, material and math source
-through the port's code.
+through the port's code. With `XD_GX_HEADERS` set to Aurora's `include` folder as well, it
+compiles all the portable game files and runs the game's own thread, file and save code on the
+system layer. What a run leaves out, it says at the end.
 
 ## Rules for this repository
 

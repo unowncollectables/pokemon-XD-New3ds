@@ -1,0 +1,55 @@
+/* Program entry on the 3DS. NOT RUN YET.
+ *
+ * The game's main() is compiled as xd_game_main (-Dmain=xd_game_main for
+ * game/main.cpp only). The graphics and sound parts set themselves up when the
+ * game calls GXInit and sndInit. */
+#include "xd_ctr.h"
+#include <3ds.h>
+#include <xd_system.h>
+
+/* The game's main thread runs on this one's stack. */
+u32 __stacksize__ = 0x40000;
+/* Ordinary memory: 8 MB window, 16 MB sound memory, stacks, tables. The rest
+ * goes to LINEAR: the game's 24 MB heap and what the GPU reads. */
+u32 __ctru_heap_size = 40 * 1024 * 1024;
+u32 __ctru_linear_heap_size = 64 * 1024 * 1024;
+
+void xd_game_main(int argc, char** argv);
+
+#define FOLDER "/3ds/pokemon-xd"
+
+/* The game's text and display lists need 2 and 4 byte values at odd addresses.
+ * ARM11 can be set up to read those, to stop, or to return turned-round bytes.
+ * This finds the last case; if the program stops right here it is the second. */
+static void check_odd_addresses(void) {
+    static volatile u8 b[8] __attribute__((aligned(4))) = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    u32 word, half;
+    __asm__ volatile("ldr %0, [%2, #1]\n ldrh %1, [%2, #1]" : "=&r"(word), "=&r"(half) : "r"(b) : "memory");
+    if (word != 0x55443322u || half != 0x3322u) xd_fatal("This console does not read odd addresses as the port needs");
+}
+
+int main(void) {
+    gfxInitDefault();
+    xd_ctr_start(FOLDER);
+    bool new3ds = false;
+    APT_CheckNew3DS(&new3ds);
+    if (!new3ds) xd_fatal("This port needs a New 3DS");
+    check_odd_addresses();
+    xd_config config = {.save_dir = FOLDER "/save"};
+    /* An extracted disc in .../game, or one image file beside it. */
+    static const char* const images[] = {FOLDER "/game.iso", FOLDER "/game.ciso", FOLDER "/game.gcm"};
+    FS_Archive sd;
+    FSUSER_OpenArchive(&sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, ""));
+    config.game_dir = FOLDER "/game";
+    for (int i = 0; i < 3; i++) {
+        Handle h;
+        if (R_FAILED(FSUSER_OpenFile(&h, sd, fsMakePath(PATH_ASCII, images[i]), FS_OPEN_READ, 0))) continue;
+        FSFILE_Close(h);
+        config.game_dir = NULL, config.game_image = images[i];
+        break;
+    }
+    xd_system_init(&config);
+    static char* argv[] = {(char*)"xd", NULL};
+    xd_game_main(1, argv);
+    return 0;
+}

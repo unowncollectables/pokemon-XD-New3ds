@@ -4,8 +4,7 @@
 PC. Nothing has been heard on a 3DS or in an emulator. Two parts that this page describes are
 **not here yet**, so the game's own sound can't play:
 
-- the layer that puts the game's sound library on top of the mixer. It needs the port's system
-  layer, which isn't here either.
+- the layer that puts the game's sound library on top of the mixer.
 - the reverb, which still has to be written. The mixer only offers the place for it
   (`XdEffect` in `xd_sound.h`).
 

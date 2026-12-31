@@ -20,6 +20,7 @@ on `main` rather than living beside it.
 | --- | --- |
 | `platform/n3ds/<part>/` | Code for one part of the 3DS side |
 | `platform/n3ds/gx/` | Turning the GameCube's graphics commands into 3DS ones |
+| `platform/n3ds/include/` | The console's own headers as this port declares them, for the game's files and the system layer |
 | `platform/n3ds/compat/` | What the game's own files are built with in place of the console's |
 | `tests/<part>/` | PC tests for that part, using made-up data |
 | `docs/` | One page of notes for each part |

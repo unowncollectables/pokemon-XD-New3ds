@@ -1,0 +1,151 @@
+; Vertex shader of the geometry half.
+;
+; Does what the GameCube's transform unit does per vertex: position through the
+; matrix the vertex names, projection, the view-space normal, and up to three
+; texture coordinates. Colours pass through unlit; the lighting goes where it
+; says LIGHTING below.
+;
+; Register use at the LIGHTING mark, for whoever writes it:
+;   r0  position in view space, w = 1        (not set when `clipped`)
+;   r1  position before its matrix, w = 1    (not set when `clipped`)
+;   r3  unit normal in view space, w = 1     (0,0,0,1 unless `normal`)
+;   r9  the colour going out, 0..1           (read and replace this one)
+;   r10-r15, a0 and aL are free. r0, r1 and r3 must keep their values.
+;   inclr1  the second vertex colour, 0..255    (0 when the vertices have none)
+;   Uniforms c74-c95, i0-i3 and b9-b15 are unused here.
+;
+; Every output is written in one go on every path. Comments in PuebloCTR's
+; renderer report a console hang when only parts of an output were written.
+
+.fvec posm[30]      ; c0:  per slot, 3 rows: model to view
+.fvec nrmm[30]      ; c30: per slot, 3 rows: normal to view (palette mode only)
+.fvec proj[4]       ; c60: view to image clip space
+.fvec texm[7]       ; c64: unit 0 s, t, q; unit 1 s, t; unit 2 s, t
+.fvec misc          ; c71: x position scale, y 1, z 0, w tiny
+.fvec clrmul        ; c72: colour = vertex colour * clrmul + clradd
+.fvec clradd        ; c73
+
+.bool clipped       ; b0: the position is already in clip space (lines, points)
+.bool normal        ; b1: a normal is needed
+.bool nrmpal        ; b2: use nrmm; else the position matrix, which gives the same direction
+.bool u0pos         ; b3: unit 0 takes the position ...
+.bool u0nrm         ; b4: ... or the normal; both set: the colour; none: its attribute
+.bool u1pos         ; b5
+.bool u1nrm         ; b6
+.bool u2pos         ; b7
+.bool u2nrm         ; b8
+
+.out outpos position
+.out outclr color
+.out outtc0 texcoord0
+.out outtc0w texcoord0w
+.out outtc1 texcoord1
+.out outtc2 texcoord2
+
+; Inputs, in the order a GameCube vertex carries them.
+.alias inslot v0    ; x: 3 * matrix slot
+.alias inpos v1
+.alias innrm v2
+.alias inclr v3
+.alias inclr1 v4
+.alias intc0 v5
+.alias intc1 v6
+.alias intc2 v7
+
+.proc main
+	mov r3, misc.zzzy
+	ifu clipped
+		mov outpos, inpos
+	.else
+		mova a0.x, inslot.x
+		mul r1.xyz, misc.xxxx, inpos
+		mov r1.w, misc.yyyy
+		dp4 r0.x, posm[a0.x+0], r1
+		dp4 r0.y, posm[a0.x+1], r1
+		dp4 r0.z, posm[a0.x+2], r1
+		mov r0.w, misc.yyyy
+		dp4 r2.x, proj[0], r0
+		dp4 r2.y, proj[1], r0
+		dp4 r2.z, proj[2], r0
+		dp4 r2.w, proj[3], r0
+		mov outpos, r2
+		ifu normal
+			ifu nrmpal
+				dp3 r3.x, nrmm[a0.x+0], innrm
+				dp3 r3.y, nrmm[a0.x+1], innrm
+				dp3 r3.z, nrmm[a0.x+2], innrm
+			.else
+				dp3 r3.x, posm[a0.x+0], innrm
+				dp3 r3.y, posm[a0.x+1], innrm
+				dp3 r3.z, posm[a0.x+2], innrm
+			.end
+			dp3 r4.x, r3, r3
+			max r4.x, misc.wwww, r4.xxxx
+			rsq r4.x, r4.xxxx
+			mul r3.xyz, r3, r4.xxxx
+		.end
+	.end
+
+	mul r9, clrmul, inclr
+	add r9, clradd, r9
+	; ---- LIGHTING ----
+	mov outclr, r9
+
+	; unit 0
+	ifu u0pos
+		ifu u0nrm
+			mov r5.xyz, r9
+		.else
+			mov r5.xyz, r1
+		.end
+	.else
+		ifu u0nrm
+			mov r5.xyz, r3
+		.else
+			mov r5.xyz, intc0
+		.end
+	.end
+	mov r5.w, misc.yyyy
+	dp4 r6.x, texm[0], r5
+	dp4 r6.y, texm[1], r5
+	dp4 r6.z, texm[2], r5
+	mov outtc0, r6
+	mov outtc0w, r6.zzzz
+
+	; unit 1
+	ifu u1pos
+		ifu u1nrm
+			mov r5.xyz, r9
+		.else
+			mov r5.xyz, r1
+		.end
+	.else
+		ifu u1nrm
+			mov r5.xyz, r3
+		.else
+			mov r5.xyz, intc1
+		.end
+	.end
+	dp4 r6.x, texm[3], r5
+	dp4 r6.y, texm[4], r5
+	mov outtc1, r6
+
+	; unit 2
+	ifu u2pos
+		ifu u2nrm
+			mov r5.xyz, r9
+		.else
+			mov r5.xyz, r1
+		.end
+	.else
+		ifu u2nrm
+			mov r5.xyz, r3
+		.else
+			mov r5.xyz, intc2
+		.end
+	.end
+	dp4 r6.x, texm[5], r5
+	dp4 r6.y, texm[6], r5
+	mov outtc2, r6
+	end
+.end

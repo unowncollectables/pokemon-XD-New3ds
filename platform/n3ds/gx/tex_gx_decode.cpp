@@ -1,13 +1,11 @@
 #include "tex_gx_decode.h"
 
+#include "gx_bytes.h"
+
 namespace xd::tex {
 
 namespace {
 
-inline u16 be16(const u8* p)
-{
-    return u16(p[0] << 8 | p[1]);
-}
 inline u8 up3(u32 v)
 {
     return u8(v << 5 | v << 2 | v >> 1);

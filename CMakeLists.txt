@@ -14,6 +14,12 @@ add_compile_options(-Wall -Wextra -Werror "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-f
 # ---- The port -------------------------------------------------------------
 # Everything that needs no 3DS header, for the PC and the 3DS alike.
 add_library(xd_port STATIC
+  platform/n3ds/gx/geo_batch.cpp
+  platform/n3ds/gx/geo_cp.cpp
+  platform/n3ds/gx/geo_frontend.cpp
+  platform/n3ds/gx/geo_mesh.cpp
+  platform/n3ds/gx/geo_vertex.cpp
+  platform/n3ds/gx/geo_xform.cpp
   platform/n3ds/gx/tex_cache.cpp
   platform/n3ds/gx/tex_convert.cpp
   platform/n3ds/gx/tex_etc1.cpp
@@ -27,7 +33,9 @@ target_include_directories(xd_port PUBLIC platform/n3ds/gx)
 
 if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
+  # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
   target_sources(xd_port PRIVATE
+    platform/n3ds/gx/geo_citro3d.cpp
     platform/n3ds/gx/tex_citro3d.cpp)
   return()
 endif()
@@ -85,3 +93,35 @@ add_test(NAME textures_second_decoder COMMAND Python3::Interpreter
   ${PROJECT_SOURCE_DIR}/tests/textures/check_decoder.py ${XD_TEXTURE_DUMP})
 set_tests_properties(textures_dump PROPERTIES FIXTURES_SETUP texture_dump)
 set_tests_properties(textures_second_decoder PROPERTIES FIXTURES_REQUIRED texture_dump)
+
+# Geometry. The 3DS part is built against stand-ins for the 3DS libraries, and
+# its draws run through a small model of the 3DS's vertex hardware.
+set(XD_SHADER ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/geo.v.pica)
+add_library(geometry_rig STATIC
+  platform/n3ds/gx/geo_citro3d.cpp
+  tests/geo/pica_sim.cpp)
+target_include_directories(geometry_rig PUBLIC tests/geo tests/geo/mock)
+target_link_libraries(geometry_rig PUBLIC xd_port)
+
+add_executable(test_geometry tests/geo/geo_test.cpp)
+target_link_libraries(test_geometry PRIVATE geometry_rig)
+add_test(NAME geometry COMMAND test_geometry ${XD_SHADER})
+
+# The same path fed by the game's own drawing source. That source is not ours
+# and is not here: XD_DECOMP names a checkout of the decompilation outside this
+# folder. Altered copies are written to the build folder only.
+set(XD_DECOMP "" CACHE PATH "Checkout of Pokemon-XD-Decomp, for the game-source tests")
+if(XD_DECOMP)
+  set(XD_GAME_DIR ${PROJECT_BINARY_DIR}/game-source)
+  set(XD_GAME_TEST ${PROJECT_SOURCE_DIR}/tests/geo/game_source)
+  add_custom_command(OUTPUT ${XD_GAME_DIR}/libgame.a
+    COMMAND ${CMAKE_COMMAND} -E env "XD_DECOMP=${XD_DECOMP}" sh ${XD_GAME_TEST}/build.sh ${XD_GAME_DIR}
+    DEPENDS ${XD_GAME_TEST}/build.sh ${XD_GAME_TEST}/prepare.py ${XD_GAME_TEST}/game_side.c
+            ${XD_GAME_TEST}/game_api.h ${XD_GAME_TEST}/host.h
+    COMMENT "Building the game's drawing source from ${XD_DECOMP}" VERBATIM)
+  add_custom_target(game_source DEPENDS ${XD_GAME_DIR}/libgame.a)
+  add_executable(test_geometry_game_source ${XD_GAME_TEST}/game_source_test.cpp)
+  add_dependencies(test_geometry_game_source game_source)
+  target_link_libraries(test_geometry_game_source PRIVATE geometry_rig ${XD_GAME_DIR}/libgame.a)
+  add_test(NAME geometry_game_source COMMAND test_geometry_game_source ${XD_SHADER})
+endif()

@@ -1,5 +1,6 @@
 #include "find_textures.h"
 
+#include "gx_bytes.h"
 #include "tex_miss.h"
 
 #include <algorithm>
@@ -10,14 +11,6 @@ namespace xd::texconv {
 
 namespace {
 
-u32 be32(const u8* p)
-{
-    return u32(p[0]) << 24 | u32(p[1]) << 16 | u32(p[2]) << 8 | p[3];
-}
-u32 be16(const u8* p)
-{
-    return u32(p[0]) << 8 | p[1];
-}
 float beFloat(const u8* p)
 {
     const u32 v = be32(p);

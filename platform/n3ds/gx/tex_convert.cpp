@@ -1,5 +1,7 @@
 #include "tex_convert.h"
 
+#include "gx_bytes.h"
+
 #include <cmath>
 #include <utility>
 
@@ -229,11 +231,6 @@ struct Rgb5a3Use {
 PicaFormat formatFor(const Rgb5a3Use& u)
 {
     return u.soft || !u.opaque ? PicaFormat::RGBA4 : PicaFormat::RGBA5551;
-}
-
-inline u16 be16(const u8* p)
-{
-    return u16(p[0] << 8 | p[1]);
 }
 
 bool cmprHasClear(const u8* p, std::size_t bytes)

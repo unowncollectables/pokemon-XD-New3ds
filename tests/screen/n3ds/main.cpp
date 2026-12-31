@@ -62,6 +62,9 @@ Apart compare(const u8* shown, const std::vector<painter::Rgba>& want, const std
 
 }  // namespace
 
+// Without this it would get 32 KB, which is enough (on_pc.cpp runs it on that) but not by much.
+extern "C" { u32 __stacksize__ = 0x10000; }
+
 int main() {
   gfxInitDefault();
   consoleInit(GFX_BOTTOM, nullptr);

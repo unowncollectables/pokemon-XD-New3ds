@@ -195,6 +195,10 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 20; i++) VIWaitForRetrace();
   CHECK(xd_graphics()->stats.frames - from == 20, "20 more pictures, not %u", xd_graphics()->stats.frames - from);
   std::printf("30 pictures; of the 9 compared, at most %ld of 76800 pixels off and on average %.2f of 255\n", most, worst);
+  uint32_t size;
+  const uint32_t used = xd_irq_stack_used(&size);
+  std::printf("%u of %u bytes of the interrupts' stack used\n", used, size);
+  CHECK(used < size / 2, "%u bytes of the interrupts' stack used", used);
   xd_graphics_stop();
   CHECK(chip::videoMemoryInUse == 0, "video memory is given back");
   return result();

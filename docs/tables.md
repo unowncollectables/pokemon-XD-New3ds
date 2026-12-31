@@ -201,7 +201,7 @@ knows of stops at once instead of reading numbers the wrong way round.
 | --- | --- |
 | `tables` | 24 tests on made-up modules, with memory checks. Good ones are compared field by field, damaged ones must stop with the right message. |
 | `tables_other_processors` | The same as a 32-bit program, and the converter compiled for the 3DS's processor |
-| `tables_game_source` | With `XD_DECOMP` and `XD_GX_HEADERS`: compares the 69 layouts, then links the game's own files and lets them read converted tables (10 tests) |
+| `tables_game_source` | With `XD_DECOMP`: compares the 69 layouts, then links the game's own files and lets them read converted tables (10 tests) |
 
 23 mistakes were put into the converter and its list on purpose. The tests caught 22. The other
 one is number 3 above.

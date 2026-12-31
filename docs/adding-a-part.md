@@ -23,6 +23,7 @@ on `main` rather than living beside it.
 | `platform/n3ds/include/` | The console's own headers as this port declares them, for the game's files and the system layer |
 | `platform/n3ds/compat/` | What the game's own files are built with in place of the console's |
 | `tests/<part>/` | PC tests for that part, using made-up data |
+| `tests/arm/` | The 3DS half of the build with a general ARM compiler, and the PC's tests as ARM11 code |
 | `docs/` | One page of notes for each part |
 | `tools/` | Scripts for building and checking |
 | `build/` | Build output, never committed |

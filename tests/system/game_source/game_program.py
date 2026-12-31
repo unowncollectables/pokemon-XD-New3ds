@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
 TOOLS = os.path.join(TESTS, "..", "..", "tools")
-sys.path.insert(0, TESTS)
+sys.path[:0] = [TESTS, TOOLS]
+import game_files  # noqa: E402
 import run_tests  # noqa: E402
 
 FLAGS = ["-m32", "-O2", "-DBARE32", "-fno-pic", "-fno-stack-protector", "-fno-tree-loop-distribute-patterns",
@@ -13,19 +14,15 @@ FLAGS = ["-m32", "-O2", "-DBARE32", "-fno-pic", "-fno-stack-protector", "-fno-tr
 GCC = subprocess.check_output(["gcc", "-dumpversion"], text=True).strip().split(".")[0]
 
 
-def compile_game(decomp, gx, work, align=False):
+def compile_game(decomp, work, align=False):
     """Leaves in the work folder: changed-source, the parts of the checkout that
     are needed after the four fix tools; objects, its files with debug information."""
     shutil.rmtree(work, ignore_errors=True)
     copy = os.path.join(work, "changed-source")
-    for part in ("src/game", "include"):
-        shutil.copytree(os.path.join(decomp, part), os.path.join(copy, part))
-    shutil.copy(os.path.join(decomp, "configure.py"), copy)
-    for fix in ("fix_32bit.py", "fix_unaligned.py", "fix_movies.py", "fix_drawing.py"):
-        subprocess.check_call([sys.executable, os.path.join(TOOLS, fix), copy])
-    subprocess.check_call([sys.executable, os.path.join(HERE, "compile_game.py"), "--decomp", copy, "--gx", gx,
+    game_files.changed_copy(decomp, copy)
+    subprocess.check_call([sys.executable, os.path.join(HERE, "compile_game.py"), "--decomp", copy,
                            "--out", os.path.join(work, "objects"), "--gcc", "--", "-fno-pic", "-fno-stack-protector",
-                           "-fno-threadsafe-statics", "-I" + os.path.join(run_tests.LAYER, "movie"), "-g", "-gdwarf-4", "-fno-eliminate-unused-debug-types",
+                           "-g", "-gdwarf-4", "-fno-eliminate-unused-debug-types",
                            *(["-fsanitize=alignment"] if align else [])])
 
 
@@ -49,11 +46,11 @@ def names(files):
 
 def link(sources, game, out, include=()):
     """The system layer, the small C library, `sources` and the game's files as one
-    program. Names of other parts (graphics, sound, math) become functions that
+    program. Names of other parts (graphics, sound) become functions that
     stop with their name; the list goes to other_parts.txt."""
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
-    sources = run_tests.layer() + [os.path.join(run_tests.LAYER, "tables", "xd_tables.c")] + [
+    sources = run_tests.layer() + [os.path.join(run_tests.LAYER, *f) for f in (("tables", "xd_tables.c"), ("compat", "xd_matrix.c"))] + [
         os.path.join(TESTS, f) for f in ("bare32.c", "bare32_main.c", "fake_disc.c", "host_virtual.c")] + list(sources)
     headers = [*run_tests.bare_headers(out), *("-I" + d for d in (os.path.join(run_tests.LAYER, "include"), TESTS, *include))]
 

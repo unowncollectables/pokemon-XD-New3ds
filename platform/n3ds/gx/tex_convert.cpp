@@ -3,6 +3,7 @@
 #include "xd_bytes.h"
 
 #include <cmath>
+#include <memory>
 #include <utility>
 
 namespace xd::tex {
@@ -388,7 +389,7 @@ void writeTile(const u32 v[64], u32 bits, u8* out)
 }
 
 // A CMPR tile as four ETC1 / ETC1A4 blocks
-void cmprTileToEtc(const u8* src, bool alpha, EtcEffort effort, u8* out)
+void cmprTileToEtc(Etc1Encoder& etc, const u8* src, bool alpha, EtcEffort effort, u8* out)
 {
     for (u32 sub = 0; sub < 4; sub++) {
         Rgba c[16], px[16];
@@ -401,7 +402,7 @@ void cmprTileToEtc(const u8* src, bool alpha, EtcEffort effort, u8* out)
                 *out++ = u8((px[(i & 3) * 4 + (i >> 2)].a ? 0x0F : 0) | (px[((i + 1) & 3) * 4 + (i >> 2)].a ? 0xF0 : 0));
             }
         }
-        const u64 v = etc1Encode(px, effort);
+        const u64 v = etc.encode(px, effort);
         for (u32 i = 0; i < 8; i++) {
             *out++ = u8(v >> (8 * i));
         }
@@ -414,12 +415,15 @@ void levelStrips(const GxImage& img, const DirectPlan& plan, EtcEffort effort, c
 {
     const u32 across = outW >> 3, high = outH >> 3, bits = picaBits(plan.format);
     const std::size_t tileBytes = bits * 8;
-    const bool etc = plan.format == PicaFormat::ETC1 || plan.format == PicaFormat::ETC1A4;
+    std::unique_ptr<Etc1Encoder> etc;
+    if (plan.format == PicaFormat::ETC1 || plan.format == PicaFormat::ETC1A4) {
+        etc = std::make_unique<Etc1Encoder>();
+    }
     for (u32 ty = from; ty < to && ty < high; ty++) {
         u8* o = out + std::size_t(high - 1 - ty) * across * tileBytes;
         for (u32 tx = 0; tx < across; tx++, o += tileBytes) {
             if (etc) {
-                cmprTileToEtc(src + (std::size_t(ty) * across + tx) * 32, plan.format == PicaFormat::ETC1A4, effort, o);
+                cmprTileToEtc(*etc, src + (std::size_t(ty) * across + tx) * 32, plan.format == PicaFormat::ETC1A4, effort, o);
             } else {
                 u32 v[64];
                 readTile(img, plan, src, w, h, tx, ty, v);

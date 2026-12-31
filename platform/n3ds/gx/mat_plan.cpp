@@ -8,6 +8,9 @@
 #include <math.h>
 #include <string.h>
 
+#include <memory>
+#include <new>
+
 namespace xdgx {
 namespace {
 
@@ -32,6 +35,9 @@ enum Kind : uint8_t {
 enum Comp : uint8_t { C_RGB, C_A, C_R, C_G, C_B };
 
 enum { MAX_IN = 8, MAX_NODES = 320 };
+// How deep a formula may nest. Functions here call themselves along it, so this
+// bounds the stack they take; 16 GX stages stay below it.
+enum { MAX_HEIGHT = 80 };
 
 struct Node {
   Kind k = N_CONST;
@@ -39,6 +45,7 @@ struct Node {
   bool closed = false;            // N_VTX: its clamp can act, so no more folding into it
   uint8_t scale = 0;              // result times 1 << scale, then clamped
   uint8_t nin = 0;
+  uint8_t height = 0;             // of the formula below it; add_node sets it
   uint8_t tex = 0, comp = 0;      // N_TEX: binding index and component
   Ref in[MAX_IN];
   float c[3] = {0, 0, 0};         // N_CONST; N_FRAG_SPEC: scale
@@ -65,8 +72,11 @@ struct Graph {
 
   Ref add_node(const Node& n) {
     for (int i = 0; i < count; i++) if (same(node[i], n)) return Ref{int16_t(i), false};
-    if (count == MAX_NODES) { overflow = true; return Ref{0, false}; }
+    int height = 0;
+    for (int i = 0; i < n.nin; i++) if (node[n.in[i].n].height >= height) height = node[n.in[i].n].height + 1;
+    if (count == MAX_NODES || height > MAX_HEIGHT) { overflow = true; return Ref{0, false}; }
     node[count] = n;
+    node[count].height = uint8_t(height);
     return Ref{int16_t(count++), false};
   }
   static bool same(const Node& a, const Node& b) {
@@ -320,13 +330,18 @@ struct Graph {
     return add_node(o);
   }
 
-  Ref rebuild(Ref r, int from, Ref to) {      // substitute one node everywhere
+  // Substitutes one node everywhere. Without noinline a compiler lays several levels into one another.
+  __attribute__((noinline)) Ref rebuild(Ref r, int from, Ref to) {
     if (r.n == from) return r.inv ? ~to : to;
-    const Node s = at(r);
-    if (!s.nin) return r;
+    const int nin = at(r).nin;
+    if (!nin) return r;
     Ref in[MAX_IN]; bool changed = false;
-    for (int i = 0; i < s.nin; i++) { in[i] = rebuild(s.in[i], from, to); changed |= !(in[i] == s.in[i]); }
-    if (!changed) return r;
+    for (int i = 0; i < nin; i++) { const Ref was = at(r).in[i]; in[i] = rebuild(was, from, to); changed |= !(in[i] == was); }
+    return changed ? remade(r, in) : r;
+  }
+  // The same node over other ones. Apart from rebuild, whose stack counts for every level.
+  __attribute__((noinline)) Ref remade(Ref r, const Ref* in) {
+    const Node s = at(r);
     Ref o;
     switch (s.k) {
       case N_MUL: o = mul(in, s.nin, s.scale); break;
@@ -496,10 +511,15 @@ struct Program {
 struct Selector {
   Graph& g;
   Program& p;
-  int16_t uses[MAX_NODES];
-  struct Memo { int16_t id = -1; bool inv = false; } memo[MAX_NODES];
+  struct Memo { int16_t id = -1; bool inv = false; };
+  struct Tables { int16_t uses[MAX_NODES]; Memo memo[MAX_NODES]; };
+  int16_t* uses;
+  Memo* memo;
 
-  Selector(Graph& gr, Program& pr) : g(gr), p(pr) { memset(uses, 0, sizeof uses); }
+  Selector(Graph& gr, Program& pr, Tables& t) : g(gr), p(pr), uses(t.uses), memo(t.memo) {
+    memset(t.uses, 0, sizeof t.uses);
+    for (Memo& m : t.memo) m = Memo();
+  }
   void count(Ref r) { if (uses[r.n]++) return; for (int i = 0; i < g.at(r).nin; i++) count(g.at(r).in[i]); }
 
   Opd leaf(Ref r) {
@@ -533,7 +553,7 @@ struct Selector {
   bool inline_add(Ref r) { const Node& s = g.at(r); return s.k == N_ADD && !r.inv && s.scale == 0 && uses[r.n] == 1; }
   int cost(Ref r) { const Node& s = g.at(r); if (!s.nin || memo[r.n].id >= 0) return 0; int c = 1; for (int i = 0; i < s.nin; i++) c += cost(s.in[i]); return c; }
 
-  Opd value(Ref r) {
+  __attribute__((noinline)) Opd value(Ref r) {
     const Node s = g.at(r);
     if (!s.nin && s.k != N_CMP) return leaf(r);
     if (s.k == N_CMP) { p.fail = FAIL_COMPARE; return leaf(r); }
@@ -777,7 +797,19 @@ struct Sched {
 
 // -------------------------------------------------------------------- fit
 
+// Everything big that planning needs. A plan takes one from the heap for as long
+// as it is made: the stacks it can run on are small, and more than one thread may plan.
+struct Work {
+  Graph g;
+  Program p;
+  Selector::Tables tables;
+  // One for each number of passes that split() may still use; it goes down with every level.
+  struct Level { MatPass best[MAT_MAX_PASSES], tmp[MAT_MAX_PASSES], last; } level[MAT_MAX_PASSES + 1];
+  MatPass alt[MAT_MAX_PASSES], last;
+};
+
 struct Planner {
+  Work& w;
   Graph& g;
   const MatHints& hints;
   MatFail why = FAIL_NONE;
@@ -856,10 +888,13 @@ struct Planner {
     for (int k = 0; k < nt; k++) unit_of[order[k]] = uint8_t(k);
     for (int i = 0; i < g.num_bind; i++) if (used[i] && alias[i] != i) unit_of[i] = unit_of[alias[i]];
 
+    // A formula this deep has more instructions than there is room for: at least one for every two levels.
+    if (g.at(c).height > 2 * MAX_INSTR || g.at(a).height > 2 * MAX_INSTR) { why = FAIL_STAGES; return false; }
     bool placed = false;
     for (int variant = 0; variant < 2 && !placed; variant++) {
-      Program p;
-      Selector(g, p).run(c, a);
+      Program& p = w.p;
+      p = Program();
+      Selector(g, p, w.tables).run(c, a);
       if (variant && p.fail == FAIL_NONE) split_constants(g, p);
       if (p.fail != FAIL_NONE) { why = p.fail; return false; }
       Sched sc(g, p);
@@ -895,13 +930,15 @@ struct Planner {
     if (fit(c, a, out)) return 1;
     if (room < 2 || c.inv) return 0;
     const Node s = g.at(c);
-    MatPass best[MAT_MAX_PASSES]; int nbest = 0; uint32_t fbest = 0;
+    Work::Level& mine = w.level[room];
+    MatPass* const best = mine.best;
+    int nbest = 0; uint32_t fbest = 0;
     auto consider = [&](Ref spine, Ref side, Ref side_alpha, uint8_t eq, uint8_t src, uint8_t dst, MatFog fog, uint32_t f) {
       int cap = nbest ? nbest - 1 : room;
       if (cap < 2) return;
-      MatPass last;
+      MatPass &last = mine.last, *const tmp = mine.tmp;
       if (!fit(side, side_alpha, &last)) return;
-      MatPass tmp[MAT_MAX_PASSES]; uint32_t ff = f;
+      uint32_t ff = f;
       int n = split(spine, a, tmp, cap - 1, &ff);
       if (!n) return;
       last.eq = eq; last.src_rgb = src; last.dst_rgb = dst; last.fog = fog;
@@ -1008,7 +1045,7 @@ struct Planner {
       if (!seen[i] || v.k != N_VTX || v.scalar || Graph::uses0(v) || !Graph::uses1(v) || !near3(v.c, zero)) continue;
       Ref rest, part;
       if (!separate(c, i, &rest, &part) || part.n < 0) continue;
-      MatPass last;
+      MatPass& last = w.last;
       if (!fit(part, blended ? a : g.konst1(1), &last)) continue;
       uint32_t f = 0;
       int k = blended ? fit(rest, a, out) : split(rest, a, out, MAT_MAX_PASSES - 1, &f);
@@ -1040,13 +1077,15 @@ struct Planner {
 };
 
 bool attempt(const MatGxState& gx, const MatHints& hints, bool fold, MatPlan* out) {
-  Graph g;
+  const std::unique_ptr<Work> work(new (std::nothrow) Work);
+  if (!work) { out->fail = FAIL_INTERNAL; return false; }
+  Graph& g = work->g;
   g.fold_const_into_vertex = fold;
   Ref c, a;
   Decoder(g, gx).run(&c, &a);
   if (hints.alpha_unused) a = g.konst1(1);
   uint32_t base = g.flags, extra = 0;
-  Planner p{g, hints};
+  Planner p{*work, g, hints};
   int n = 0;
   if (hints.blends) n = p.split_blended(c, a, out->pass, &extra);
   MatFail first = p.why;
@@ -1054,9 +1093,9 @@ bool attempt(const MatGxState& gx, const MatHints& hints, bool fold, MatPlan* ou
     n = p.split(c, a, out->pass, MAT_MAX_PASSES, &extra);
     if (first == FAIL_NONE) first = p.why;
     if (n == 0 || n > 2) {
-      MatPass alt[MAT_MAX_PASSES]; uint32_t f = 0;
+      MatPass* const alt = work->alt; uint32_t f = 0;
       int m = p.split_specular(c, a, alt, false, &f);
-      if (m && (!n || m < n)) { n = m; extra = f; memcpy(out->pass, alt, sizeof alt); }
+      if (m && (!n || m < n)) { n = m; extra = f; memcpy(out->pass, alt, sizeof work->alt); }
     }
     if (n > 1 && hints.blends) extra |= MF_OFFSCREEN;
   }
@@ -1073,12 +1112,11 @@ bool attempt(const MatGxState& gx, const MatHints& hints, bool fold, MatPlan* ou
 
 bool mat_plan(const MatGxState& gx, const MatHints& hints, MatPlan* out) {
   memset(out, 0, sizeof *out);
-  MatPlan other;
   bool ok = attempt(gx, hints, true, out);
   if (ok && out->num_passes == 1) return true;
   // Folding constants into the vertex colour can cost a second vertex colour.
-  memset(&other, 0, sizeof other);
-  if (attempt(gx, hints, false, &other) && (!ok || other.num_passes < out->num_passes)) { *out = other; return true; }
+  const std::unique_ptr<MatPlan> other(new (std::nothrow) MatPlan());
+  if (other && attempt(gx, hints, false, other.get()) && (!ok || other->num_passes < out->num_passes)) { *out = *other; return true; }
   return ok;
 }
 

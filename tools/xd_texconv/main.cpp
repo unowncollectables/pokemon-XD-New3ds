@@ -14,6 +14,7 @@
 #include <mutex>
 #include <set>
 #include <thread>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace xd::texconv;

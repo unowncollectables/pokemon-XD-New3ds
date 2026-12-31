@@ -1,6 +1,7 @@
 // Host test for mat_plan: random TEV states of the kind any GX program could
 // issue, drawn through both models and compared. Needs no game source.
 #include "mat_sim.h"
+#include "../small_stack.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <initializer_list>
@@ -43,7 +44,41 @@ static int worst(const MatGxState& g, const MatHints& h, const MatPlan& p, int s
   return w;
 }
 
+// The longest and most tangled materials there can be, planned on the stack that a
+// draw may still have left. Half have a chain in which every stage builds on the
+// one before, which makes the deepest formulas.
+static void small_stacks() {
+  size_t most = 0, size = 0;
+  int planned = 0, passes = 0;
+  const int N = 4000;
+  for (int t = 0; t < N; t++) {
+    MatGxState s = blank(); s.num_stages = uint8_t(t % 4 ? 16 : 6 + rnd(10));
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { s.kcolor[i][j] = uint8_t(rnd(256)); s.reg[i][j] = int16_t(rnd(256)); }
+    for (int n = 0; n < s.num_stages; n++) {
+      MatGxStage& g = s.stage[n]; g = stage();
+      g.map = g.coord = uint8_t(rnd(t % 3 ? 2 : 8)); g.chan = uint8_t(rnd(3) ? 4 : 5);
+      g.kcsel = uint8_t(0x0C + rnd(20)); g.kasel = uint8_t(0x10 + rnd(16));
+      for (int j = 0; j < 4; j++) { g.c.in[j] = uint8_t(rnd(16)); g.a.in[j] = uint8_t(rnd(8)); }
+      if (t % 2) { g.c.in[rnd(4)] = MGX_CC_CPREV; g.a.in[rnd(4)] = MGX_CA_APREV; }
+      for (MatGxHalf* h : {&g.c, &g.a}) { h->op = uint8_t(rnd(2)); h->scale = uint8_t(rnd(4)); h->bias = uint8_t(rnd(3)); h->clamp = uint8_t(rnd(4) != 0); }
+    }
+    MatHints h; h.blends = !rnd(3); h.spec_is_scalar = !rnd(3); h.spec_from_fragment_light = !rnd(3);
+    MatPlan p;
+    bool ok = false;
+    const small_stack::Use use = small_stack::run(20 * 1024, [&] { ok = mat_plan(s, h, &p); });
+    if (use.used > most) most = use.used;
+    size = use.size;
+    planned += ok;
+    if (ok && p.num_passes > passes) passes = p.num_passes;
+    CHECK(ok || p.fail != FAIL_NONE);
+    CHECK(p.fail != FAIL_INTERNAL);
+  }
+  printf("%d long materials, %d planned, at most %d passes: at most %zu of %zu bytes of stack\n", N, planned, passes, most, size);
+}
+
 int main() {
+  small_stacks();
+  rng = 1;
   // ---- hand-made cases with a known answer
   { // lit texture: tex * (K * chan0) is one stage, K folded into the vertex colour
     MatGxState s = blank(); s.num_stages = 2; s.reg[1][0] = 200; s.reg[1][1] = 150; s.reg[1][2] = 100;

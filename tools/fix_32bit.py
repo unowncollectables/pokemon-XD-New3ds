@@ -62,6 +62,9 @@ NUMBER = [
     (FFD, r"FIGHT_FLOOR, stock\) == (0x\w+)", "FIGHT_FLOOR_SIDES_END + 0x74"),
     ("include/game/gstexture.h", r"define GSTEXTURE_PC_TLUTDATA (0x70)", "0x48"),
     ("include/game/gstexture.h", r"define GSTEXTURE_PC_TEXOBJ (0x80)", "0x54"),
+    # The texture objects are the console's own; the bigger ones belong to a PC's graphics library.
+    ("include/game/gstexture.h", r"define GSTEXTURE_PC_TEXOBJ_SIZE (0x40)", "0x20"),
+    ("include/game/gstexture.h", r"define GSTEXTURE_PC_TLUTOBJ_SIZE (0x28)", "0x0C"),
     ("include/game/gstexture.h", r"define GSTEXTURE_PC_TLUTOBJ (0xC0)", "0x54 + GSTEXTURE_PC_TEXOBJ_SIZE"),
     ("include/game/gstexture.h", r"define GSTEXTURE_PC_SIZE (0xF0)", "GSTEXTURE_PC_TLUTOBJ + GSTEXTURE_PC_TLUTOBJ_SIZE + 4"),
     ("include/game/gstexture.h", r"pad60\[0x80 - (0x60)\]", "0x5C"),

@@ -2,6 +2,7 @@
  *
  *   void  xd_ctx_swap(void** save, void* load);
  *   void* xd_ctx_make(void* stack, size_t size, void (*entry)(void));
+ *   void  xd_ctx_call(void* top, void (*work)(void));   work on another stack, then back
  *
  * A switched-out stack holds, from its saved stack pointer upwards, exactly
  * what the restore half pops. xd_ctx_make writes the same shape by hand.
@@ -48,6 +49,17 @@ xd_ctx_make:
     bx lr
     .size xd_ctx_make, .-xd_ctx_make
 
+    .global xd_ctx_call
+    .type xd_ctx_call, %function
+xd_ctx_call:
+    push {r4, lr}
+    mov r4, sp
+    bic sp, r0, #7
+    blx r1
+    mov sp, r4
+    pop {r4, pc}
+    .size xd_ctx_call, .-xd_ctx_call
+
 #elif defined(__i386__)
     .text
     .globl xd_ctx_swap
@@ -78,6 +90,18 @@ xd_ctx_make:
     movl $0, -20(%eax)
     movl $0, -24(%eax)
     subl $24, %eax
+    ret
+    .globl xd_ctx_call
+xd_ctx_call:
+    movl 4(%esp), %eax
+    movl 8(%esp), %edx
+    pushl %ebx
+    movl %esp, %ebx
+    andl $-16, %eax
+    movl %eax, %esp
+    call *%edx
+    movl %ebx, %esp
+    popl %ebx
     ret
 
 #elif defined(__x86_64__)
@@ -112,6 +136,16 @@ xd_ctx_make:
     movq $0, -56(%rax)
     movq $0, -64(%rax)
     subq $64, %rax
+    ret
+    .globl xd_ctx_call
+xd_ctx_call:
+    pushq %rbx
+    movq %rsp, %rbx
+    andq $-16, %rdi
+    movq %rdi, %rsp
+    call *%rsi
+    movq %rbx, %rsp
+    popq %rbx
     ret
 #else
 #error "xd_ctx.S: no stack switch written for this processor"

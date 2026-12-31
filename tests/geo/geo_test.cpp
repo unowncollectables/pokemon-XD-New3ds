@@ -1,6 +1,7 @@
 // Tests of the geometry half: made-up GameCube draws go in as command bytes and
 // come out of a simulated PICA200; every vertex is compared with what the
 // GameCube would have put on the screen. No game data, no 3DS needed.
+#include <algorithm>
 #include <string>
 
 #include "rig.h"

@@ -70,13 +70,14 @@ def build(name, cc, flags, sources, out):
 def run_all(name, exe):
     env = dict(os.environ, ASAN_OPTIONS="handle_segv=1:detect_leaks=0:detect_stack_use_after_return=0",
                UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
-    names = run([exe]).stdout.split()
+    before = os.environ.get("XD_RUN", "").split()  # tests/arm/run_tests.py: qemu-arm
+    names = run([*before, exe]).stdout.split()
     if not names:
         print(f"{name}: lists no tests")
         return 1
     def one(t):
         try:
-            return t, run([exe, t], env=env, timeout=20)
+            return t, run([*before, exe, t], env=env, timeout=60 if before else 20)
         except subprocess.TimeoutExpired:
             return t, None
     bad, checks = 0, 0

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <utility>
 
 using namespace xd::tex;
 using namespace xd::tex::gen;

@@ -15,7 +15,8 @@
 #define ASSERTMSG1LINE(...) ((void)0)
 #define ASSERTMSG2LINE(...) ((void)0)
 #define ASSERTMSGLINEV(...) ((void)0)
-#define index xd_index /* a C library function's name elsewhere */
+#define index xd_index /* these two are functions of the C library elsewhere */
+#define time xd_gx_time
 
 /* What it needs of the console's system that the rest of the port does not. */
 #define __OSBusClock 162000000u

@@ -47,14 +47,13 @@ clock only moves when somebody waits, with a made-up disc.
 
 | Test | What it runs | Result |
 |---|---|---|
-| `system` | the layer, 64-bit, with memory and overflow checkers | 73 of 73, 21,823 checks |
-| `system_other_processors` | the same, 64-bit optimised, and 32-bit optimised without a C library | 73 of 73 each |
+| `system` | the layer, 64-bit, with memory and overflow checkers | 80 of 80, 22,041 checks |
+| `system_other_processors` | the same, 64-bit optimised, and 32-bit optimised without a C library | 80 of 80 each |
 | | the layer compiled for the ARM11 with clang, nothing run | 21 files; 23 with `LIBCTRU` set to libctru's include folder, which adds `os/ctr/` |
 | `system_real_threads` | the hand-over between threads, with real ones, a real clock and real files | 4 of 4 |
 | `system_game_source` | the game's own code on this layer, 32-bit | 7 of 7, 170,503 checks |
 
-The last one needs `XD_DECOMP`, and `XD_GX_HEADERS` set to a folder with `dolphin/gx.h` and
-`dolphin/mtx.h` (Aurora's include folder was used), both outside this repository. Before it,
+The last one needs `XD_DECOMP`, a checkout outside this repository. Before it,
 `game_files_compile` copies the decomp's source to the build folder, runs the four `fix_*.py` tools for the game's files
 on the copy and compiles it, for this test and the ones of the [data tables](tables.md) and the
 [movies](movies.md). The test links all 516 portable game files, which leaves out the three that the movie part replaces; without the tools 483 of them compile. XD's own `main()` then
@@ -73,6 +72,7 @@ These are compile and PC checks. This is not a matching build and not a 3DS buil
 
 - **One kernel thread is the GameCube's processor.** Game threads and the game's own coroutines are stacks that this thread switches between. Strict priorities, no time slices, a preempted thread goes to the back of its queue, as in the console's OS. The game counts on "nothing else runs until I wait", which real 3DS threads on several cores would break.
 - **Interrupts arrive at calls.** A callback runs on the game thread when the game enables interrupts, waits, yields or asks for a state. Other kernel threads post one with `xd_irq_post`. A loop that waits on a plain variable and calls nothing would hang; none was found in the game.
+- **Interrupts have a stack of their own.** Some of the game's threads have 12 KB, and one of the handlers is the whole renderer. The stack is 64 KB, and overrunning it stops with a message. `xd_irq_stack_used` tells how much was ever needed.
 - **Slow work is off the game thread.** One storage thread (core 2 on the 3DS) does disc reads and card writes. An asynchronous call never runs its callback before it returns.
 - **One 3DS refresh is one GameCube field.** 59.83 Hz against 59.94, so the frame counter is 0.2% slow and the clock exact. Refreshes missed while the game was busy are all delivered, at most 8 in one go. The controller is sampled twice per refresh, as XD asks.
 - **Two windows of memory keep their GameCube addresses' meaning.** 8 MB for `0x80000000` to `0x80800000`, filled from the player's `main.dol`, and 16 KB for the locked cache. Everything else is an ordinary pointer.
@@ -96,7 +96,7 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 - Call `xd_irq_poll()` in whatever the game polls: draw sync, draw done, FIFO state. Call `xd_ctr_app_poll()` between frames, or HOME and sleep do not work.
 - `GXSetDrawSyncCallback` carries XD's frame counter. If it never fires, XD stops at its first frame.
 - `DCFlushRange` and friends only order memory here. Cleaning the CPU cache before the GPU reads is the graphics part's.
-- `tools/fix_32bit.py` leaves the sizes of the texture objects (0x40 and 0x28 bytes, Aurora's) as they are. They must match the graphics part's own objects.
+- The texture objects have the console's own sizes (0x20 and 0x0C bytes), as in the graphics library that `tools/fix_gx.py` copies. `tools/fix_32bit.py` puts them back; the decomp's portable half has a PC library's.
 
 **Exact math** supplies `__frsqrte` (`compat/xd_frsqrte.c`).
 
@@ -114,22 +114,20 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 ## Not verified
 
 - Anything in `os/ctr/`: refresh timing, SD speed, sleep and HOME, restart, memory sizes. The New 3DS must give the program 40 MB of ordinary and 64 MB of linear memory.
-- The ARM stack switch. It compiles; only the x86 ones ran.
+- The ARM stack switch on a 3DS. It ran in qemu, under all the tests of this layer (`arm11_tests`).
 - Reading the player's real disc files. Tests use made-up ones in the same formats.
 - The real `main()` after its first graphics call. Its drawing and its picture loop run in [a test of their own](graphics-start.md).
 
 ## Next
 
-1. Build this layer and the game files with devkitARM, with the flags below. That gives the first
-   real link errors.
-2. Run `tools/gen_dol_map.py` over that build and check it against the player's real `main.dol`
-   and `common_rel`.
+1. Build [the program with the game in it](game-program.md) with devkitARM. With a general ARM compiler it links.
+2. Check the address list that the build makes against the player's real `main.dol` and `common_rel`.
 3. A small program that starts the layer alone in an emulator: threads, file read, card, buttons,
    clock.
 
 ## Compiler flags the game files need on devkitARM
 
-`-fno-short-enums` (devkitARM makes enums 1 byte by default; 78 of the 517 files come out different with that), `-fsigned-char`, `-fno-strict-aliasing`, `-fwrapv`, `-ffp-contract=off`, `-fms-extensions`, `-fno-exceptions`, `-DTARGET_PC=1 -DXD_PORT=1 -D_UINTPTR_T_DEFINED`, and the force-included headers. `tests/system/game_source/compile_game.py` has the full command. The linker warns about enum sizes against libctru; no enum crosses that border in this layer.
+`-fno-short-enums` (devkitARM makes enums 1 byte by default; 78 of the 517 files come out different with that), `-fsigned-char`, `-fno-strict-aliasing`, `-fwrapv`, `-ffp-contract=off`, `-fms-extensions`, `-fno-exceptions`, `-DTARGET_PC=1 -DXD_PORT=1 -D_UINTPTR_T_DEFINED`, and the force-included headers. `tools/game_files.py` has them all, for the 3DS build and the tests. The linker warns about enum sizes against libctru; no enum crosses that border in this layer.
 
 ## Where the knowledge came from
 
@@ -144,7 +142,6 @@ the modules' start code in `os_rel.c`, the picture places in `card.c` and `stric
 |---|---|
 | everything | Pokemon-XD-Decomp: every caller, and the SDK sources in it for exact behaviour |
 | `os/`, `vi/`, `dvd/`, `ar/`, `card/`, `pad/`, `hooks/` | Pokemon-XD-PC-Port: which hooks exist and what callers expect of them |
-| `include/dolphin/`, `tests/system/game_source/` | Aurora: how its GX and matrix headers are laid out, so ours fit beside them |
 | `os/ctr/`, `include/xd_host.h` | libctru's headers; PuebloCTR, for how a 3DS port divides this work |
 | `card/card_fs.c`, `dvd/xd_disc.c`, `dvd/dol.c`, `os/os_rel.c` | General knowledge of the card, disc, DOL and REL formats |
 | `tools/gen_dol_map.py` | The layout of the decomp's `symbols.txt` and `config.yml` |

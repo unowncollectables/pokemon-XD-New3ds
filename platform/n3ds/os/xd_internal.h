@@ -14,6 +14,8 @@ extern "C" {
 void xd_ctx_swap(void** save, void* load);
 /* Lay out a new stack so that the first swap to it calls entry(). */
 void* xd_ctx_make(void* stack, size_t size, void (*entry)(void));
+/* Run work on the stack that ends at top, and come back. */
+void xd_ctx_call(void* top, void (*work)(void));
 
 /* A stack with a guard pattern at its low end. */
 void* xd_stack_new(size_t size);

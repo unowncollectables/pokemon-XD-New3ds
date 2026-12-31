@@ -157,7 +157,7 @@ other 87 are damaged movies. Each has to come to an end and give all memory back
 Films with one sound channel are checked only by our own test: ffmpeg expects a shorter header in them
 than the game's decoder reads.
 
-`movies_game_source` needs `XD_DECOMP` and `XD_GX_HEADERS`. `arm_cost.py` is run by hand.
+`movies_game_source` needs `XD_DECOMP`. `arm_cost.py` is run by hand.
 
 ## Not known yet
 

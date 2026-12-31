@@ -26,7 +26,7 @@ o = ap.parse_args()
 
 LINE = re.compile(r"(\S+) = \.?(\w+):0x([0-9A-Fa-f]{8}); // (.*)")
 symbols, twice = {}, set()
-for line in open(o.symbols):
+for line in open(o.symbols, encoding="utf-8"):
     m = LINE.match(line)
     if not m:
         continue
@@ -41,7 +41,7 @@ for line in open(o.symbols):
 # to it (config.yml) knows them by file name.
 config = os.path.join(os.path.dirname(o.symbols), "config.yml")
 if os.path.exists(config):
-    for symbol, name in re.findall(r"- symbol: (\S+)\n\s+binary: \S*?(\w+)\.bin", open(config).read()):
+    for symbol, name in re.findall(r"- symbol: (\S+)\n\s+binary: \S*?(\w+)\.bin", open(config, encoding="utf-8").read()):
         if name not in symbols and symbol in symbols:
             symbols[name] = symbols[symbol]
 
@@ -54,20 +54,20 @@ asked = set()
 for root, _, names in os.walk(o.source):
     for n in names:
         if n.endswith((".c", ".cpp", ".h", ".hpp")):
-            asked |= set(re.findall(r'(?:PortXD_GetDolTable|_portGetDolTableLang)\("(\w+)"\)', open(os.path.join(root, n), errors="ignore").read()))
+            asked |= set(re.findall(r'(?:PortXD_GetDolTable|_portGetDolTableLang)\("(\w+)"\)', open(os.path.join(root, n), encoding="utf-8", errors="ignore").read()))
 lost = sorted(n for n in asked if n not in symbols or n in twice)
 if lost or not asked:
     sys.exit("not in the symbol list, or there twice: " + ", ".join(lost or ["(no names found in the source)"]))
 
 ours = {}
-for line in open(o.nm):
+for line in open(o.nm, encoding="utf-8"):
     t = line.split()
     if len(t) == 3 and len(t[1]) == 1 and t[1] in "TDBRCVW":
         ours[t[2]] = t[1]
 pairs = sorted((symbols[n][0], n) for n in ours if n in symbols and n not in twice)
 functions = sum(symbols[n][2] == "text" for _, n in pairs)
 
-with open(o.out, "w") as f:
+with open(o.out, "w", encoding="utf-8", newline="\n") as f:
     w = f.write
     w('/* Made by tools/gen_dol_map.py. Do not edit, do not publish. */\n')
     w('.section .rodata\n.balign 4\n.globl xd_dol_symbols\nxd_dol_symbols:\n')

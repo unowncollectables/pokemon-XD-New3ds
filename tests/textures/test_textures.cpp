@@ -3,6 +3,7 @@
 // `--dump DIR` writes random GX data and what the decoder makes of it for check_decoder.py.
 #include "gen_images.h"
 #include "tex_cache.h"
+#include "../small_stack.h"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +13,7 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include <utility>
 
 using namespace xd::tex;
 using namespace xd::tex::gen;
@@ -214,8 +216,31 @@ void testPicaByHand()
 
 // ---- ETC1 ----
 
+// Making a texture must not need more stack than a draw may still have left.
+void testStack()
+{
+    std::size_t most = 0, size = 0;
+    const std::vector<u8> data(gxLevelBytes(GxFormat::CMPR, 64, 64), 0x5A);
+    GxImage img;
+    img.data = data.data();
+    img.bytes = u32(data.size());
+    img.width = img.height = 64;
+    img.format = GxFormat::CMPR;
+    DirectPlan plan;
+    CHECK(planDirect(img, GxSampler(), Policy(), false, plan) == DecodeResult::Ok);
+    CHECK(plan.format == PicaFormat::ETC1 || plan.format == PicaFormat::ETC1A4);
+    std::vector<u8> out(directBytes(plan));
+    for (const EtcEffort effort : {EtcEffort::Fast, EtcEffort::Best}) {
+        const small_stack::Use use = small_stack::run(4 * 1024, [&] { runDirect(img, plan, effort, out.data()); });
+        most = std::max(most, use.used);
+        size = use.size;
+    }
+    std::printf("  ETC1: %zu of %zu bytes of stack\n", most, size);
+}
+
 void testEtc1()
 {
+    Etc1Encoder encoder;
     // Individual mode, worked out from the specification: left half base 0x88,0x44,0x00 table 1, right half base
     // 0x44,0xCC,0xFF table 7, texel a (0,0) index 3, texel m (3,0) index 1, texel h (1,3) index 2, others 0
     u64 v = 0x844C0Full << 40 | u64(1) << 37 | u64(7) << 34;
@@ -258,7 +283,7 @@ void testEtc1()
             for (Rgba& p : want) {
                 p = {c(0), c(1), c(2), 255};
             }
-            etc1Decode(etc1Encode(want, EtcEffort::Best), got);
+            etc1Decode(encoder.encode(want, EtcEffort::Best), got);
             exact += error(want, got) == 0;
         } else {
             const Rgba base = {u8(rnd.below(256)), u8(rnd.below(256)), u8(rnd.below(256)), 255};
@@ -269,7 +294,7 @@ void testEtc1()
             }
             u64 e[3];
             for (u32 k = 0; k < 3; k++) {
-                etc1Decode(etc1Encode(want, EtcEffort(k)), got);
+                etc1Decode(encoder.encode(want, EtcEffort(k)), got);
                 e[k] = error(want, got);
                 sums[k] += e[k];
             }
@@ -284,7 +309,7 @@ void testEtc1()
     for (u32 i = 0; i < 16; i++) {
         part[i] = i & 1 ? Rgba{255, 0, 255, 0} : Rgba{41, 82, 123, 255};
     }
-    etc1Decode(etc1Encode(part, EtcEffort::Best, true), got);
+    etc1Decode(encoder.encode(part, EtcEffort::Best, true), got);
     for (u32 i = 0; i < 16; i += 2) {
         CHECK(std::abs(got[i].r - 41) <= 4 && std::abs(got[i].g - 82) <= 4 && std::abs(got[i].b - 123) <= 4);
     }
@@ -1171,6 +1196,7 @@ int main(int argc, char** argv)
         {"GX formats by hand", testGxByHand},
         {"PICA layout by hand", testPicaByHand},
         {"ETC1", testEtc1},
+        {"little stack", testStack},
         {"quick conversion, every format and size", testDirect},
         {"RGB5A3 choice", testRgb5a3Choice},
         {"channel order", testOrder},

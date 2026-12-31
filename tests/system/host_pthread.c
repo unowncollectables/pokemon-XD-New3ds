@@ -12,6 +12,9 @@
 #include <time.h>
 #include <unistd.h>
 #include <xd_host.h>
+#ifndef MAP_32BIT /* only where addresses can be longer */
+#define MAP_32BIT 0
+#endif
 
 static pthread_once_t s_once = PTHREAD_ONCE_INIT;
 static struct timespec s_t0;

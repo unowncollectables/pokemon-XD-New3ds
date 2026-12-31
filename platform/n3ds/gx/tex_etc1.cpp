@@ -227,7 +227,13 @@ void takeDifferential(const List l[2], bool flip, Choice& best)
 
 }  // namespace
 
-u64 etc1Encode(const Rgba px[16], EtcEffort effort, bool skipTransparent)
+struct Etc1Encoder::Lists {
+    List five[2], four[2];
+};
+Etc1Encoder::Etc1Encoder() : lists(new Lists) {}
+Etc1Encoder::~Etc1Encoder() = default;
+
+u64 Etc1Encoder::encode(const Rgba px[16], EtcEffort effort, bool skipTransparent)
 {
     Choice best;
     Half half[2][2];
@@ -248,7 +254,8 @@ u64 etc1Encode(const Rgba px[16], EtcEffort effort, bool skipTransparent)
                 h.n += h.count[j];
             }
         }
-        List five[2], four[2];
+        List *const five = lists->five, *const four = lists->four;
+        five[0].n = five[1].n = four[0].n = four[1].n = 0;
         collect(half[flip][0], 31, effort, five[0]);
         collect(half[flip][1], 31, effort, five[1]);
         const u64 before = best.err;

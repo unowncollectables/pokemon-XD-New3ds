@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run parts of the game's own code on this system layer, in a 32-bit process.
 
-    run_game_tests.py --work DIR --decomp DIR --gx DIR [--align]
+    run_game_tests.py --work DIR --decomp DIR [--align]
                                 compile the game's files into the work folder
     run_game_tests.py --work DIR [--align]
                                 link them with the layer and run the tests
@@ -27,11 +27,10 @@ import game_program  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("--work", required=True)
 ap.add_argument("--decomp")
-ap.add_argument("--gx")
 ap.add_argument("--align", action="store_true")
 o = ap.parse_args()
 if o.decomp:
-    game_program.compile_game(o.decomp, o.gx, o.work, o.align)
+    game_program.compile_game(o.decomp, o.work, o.align)
     sys.exit(0)
 exe = game_program.link(sorted(glob.glob(os.path.join(HERE, "*.c*"))), game_program.game_objects(o.work),
                         os.path.join(o.work, "system-test"))

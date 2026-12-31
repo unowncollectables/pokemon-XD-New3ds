@@ -45,6 +45,8 @@ void xd_irq_post(xd_irq* irq);
 void xd_irq_poll(void);
 /* Nonzero while an interrupt function is running. */
 int xd_in_irq(void);
+/* How much of the interrupts' own stack was ever in use, and how much there is. */
+uint32_t xd_irq_stack_used(uint32_t* size);
 
 /* ---- memory ----------------------------------------------------------- */
 #define XD_WINDOW_SIZE 0x00800000u /* GameCube 0x80000000 to 0x80800000 */

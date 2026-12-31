@@ -286,6 +286,57 @@ static void stack_overflow_stops(void) {
     expect_stop("Stack overflow");
     go(0, deep, 10, 0);
 }
+/* A handler needs far more stack than the thread that it interrupts has. */
+static u32 s_handled;
+static void big_handler(xd_irq* i) {
+    (void)i;
+    volatile u8 room[24 * 1024];
+    const u8* mine = (const u8*)OSGetCurrentThread()->stack;
+    CHECK((u8*)room < mine || (u8*)room >= mine + OSGetCurrentThread()->stackSize);
+    for (u32 k = 0; k < sizeof room; k += 64) room[k] = 1;
+    s_handled++;
+    CHECK(OSRestoreInterrupts(1) == 0); /* lets the next one in, on the same stack */
+    CHECK(xd_in_irq());
+}
+static xd_irq s_second = {.run = big_handler};
+static void* small_thread(void* a) {
+    (void)a;
+    I.run = big_handler;
+    xd_irq_post(&I);
+    xd_irq_poll();
+    CHECK(s_handled == 1 && !xd_in_irq());
+    xd_irq_post(&s_second);
+    xd_irq_poll();
+    CHECK(s_handled == 2);
+    return 0;
+}
+static void interrupts_have_a_stack(void) {
+    begin();
+    uint32_t size, before = xd_irq_stack_used(&size);
+    CHECK(size >= 0x10000);
+    go(0, small_thread, 10, 0);
+    CHECK(s_handled == 2);
+    CHECK(xd_irq_stack_used(NULL) > 24 * 1024 && before < 1024);
+}
+static void reach_its_end(xd_irq* i) {
+    (void)i;
+    const u32 unused = 0x5AFE57ACu;
+    u32* p = (u32*)((uintptr_t)__builtin_frame_address(0) & ~(uintptr_t)63) - 1024;
+    CHECK(*p == unused);
+    while (p[-1] == unused) p--;
+    p[1] = 0; /* what an overflow leaves */
+}
+static void interrupt_stack_overflow_stops(void) {
+    begin();
+    uint32_t size;
+    xd_irq_stack_used(&size);
+    if (size > 0x10000) return; /* with memory checks: they would find it first */
+    expect_stop("Stack overflow in an interrupt handler");
+    I.run = reach_its_end;
+    xd_irq_post(&I);
+    xd_irq_poll();
+}
+
 static void sleep_in_irq(xd_irq* i) { (void)i; OSSleepThread(&Q); }
 static void sleep_in_interrupt_stops(void) {
     begin();
@@ -301,5 +352,6 @@ const Test t_sched[] = {
     {"mutex_priority_inheritance", mutex_inheritance}, {"mutex_chain", mutex_chain}, {"messages", messages},
     {"messages_ring", messages_ring}, {"suspend_resume", suspend_resume}, {"cancel_and_reuse_thread", cancel_and_reuse},
     {"idle_thread_does_not_spin", idle_thread_sleeps}, {"float_registers_survive_switch", float_registers},
-    {"stack_overflow_stops", stack_overflow_stops}, {"sleep_in_interrupt_stops", sleep_in_interrupt_stops},
+    {"stack_overflow_stops", stack_overflow_stops}, {"interrupts_have_a_stack", interrupts_have_a_stack},
+    {"interrupt_stack_overflow_stops", interrupt_stack_overflow_stops}, {"sleep_in_interrupt_stops", sleep_in_interrupt_stops},
     TEST_LIST_END};

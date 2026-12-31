@@ -112,10 +112,12 @@ static void C3D_DrawArrays(GPU_Primitive_t, int first, int count) {
 #define main program
 #include "main.cpp"
 #undef main
+#include "../../small_stack.h"
 
 int main(int argc, char**) {
   s_spoil = argc > 1;
-  program();
+  const small_stack::Use use = small_stack::run(small_stack::PROGRAM, [] { program(); });
+  std::printf("%zu of %zu bytes of stack used\n", use.used, use.size);
   const bool pass = s_log.find("COLOR TEST PASS: 0 of 26 failed") != std::string::npos;
   const bool fail = s_log.find("COLOR TEST FAIL") != std::string::npos;
   return s_spoil ? !fail : !pass;

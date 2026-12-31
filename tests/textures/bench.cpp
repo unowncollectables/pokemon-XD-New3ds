@@ -2,6 +2,7 @@
 #include "gen_images.h"
 #include "tex_key.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <functional>

@@ -63,6 +63,7 @@ void PSMTXTransApply(const f32[3][4], f32[3][4], f32, f32, f32);
 void PSMTXMultVec(const f32[3][4], const f32*, f32*);
 void PSMTXMultVecSR(const f32[3][4], const f32*, f32*);
 void GXClearVtxDesc(void);
+void GXSetArray(int, const void*, u8);
 void GXSetVtxDesc(int, int);
 void GXSetVtxAttrFmt(int, int, int, int, u8);
 void GXCallDisplayList(const void*, u32);

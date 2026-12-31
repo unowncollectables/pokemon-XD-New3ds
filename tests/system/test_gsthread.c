@@ -16,7 +16,13 @@ static void on_exit(u32 r) {
 }
 static u32 worker(int a, void* p, int c, int d, int e, int f) {
     CHECK(p == &s_sum);
-    CHECK(((uintptr_t)__builtin_frame_address(0) & 7) == 0);
+#ifdef __arm__ /* where GCC's frame address is not a place that has to be aligned */
+    uintptr_t at;
+    __asm__("mov %0, sp" : "=r"(at));
+#else
+    uintptr_t at = (uintptr_t)__builtin_frame_address(0);
+#endif
+    CHECK((at & 7) == 0);
     for (int i = 0; i < 3; i++) {
         s_sum += a + c * 10 + d * 100 + e * 1000 + f * 10000;
         PortGSthread_SwitchToScheduler();

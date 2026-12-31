@@ -83,6 +83,7 @@ void picaEncodeLevel(const Bitmap& img, PicaFormat f, EtcEffort effort, bool ski
     const u32 w = img.w, h = img.h;
     if (f == PicaFormat::ETC1 || f == PicaFormat::ETC1A4) {
         const bool alpha = f == PicaFormat::ETC1A4;
+        Etc1Encoder etc;
         for (u32 ty = 0; ty < h; ty += 4) {
             for (u32 tx = 0; tx < w; tx += 4) {
                 Rgba px[16];
@@ -101,7 +102,7 @@ void picaEncodeLevel(const Bitmap& img, PicaFormat f, EtcEffort effort, bool ski
                         *o++ = u8(a | b << 4);
                     }
                 }
-                const u64 v = etc1Encode(px, effort, skipTransparent);
+                const u64 v = etc.encode(px, effort, skipTransparent);
                 for (u32 i = 0; i < 8; i++) {
                     *o++ = u8(v >> (8 * i));
                 }

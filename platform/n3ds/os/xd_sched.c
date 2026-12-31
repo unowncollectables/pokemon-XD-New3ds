@@ -180,6 +180,23 @@ static xd_irq* next_posted(xd_irq* irq) {
     return next;
 }
 
+/* Interrupts have a stack of their own. They arrive on whichever thread is
+ * running, some of the game's threads have 12 KB, and one of these handlers is
+ * the whole renderer. 0x5AFE57AC fills what was never used. */
+#ifdef __SANITIZE_ADDRESS__ /* the PC tests' memory checks need far more */
+#define IRQ_STACK 0x80000u
+#else
+#define IRQ_STACK 0x10000u
+#endif
+static u32 s_irq_stack[IRQ_STACK / 4] __attribute__((aligned(64)));
+
+uint32_t xd_irq_stack_used(uint32_t* size) {
+    u32 free_words = 0;
+    while (free_words < IRQ_STACK / 4 && s_irq_stack[free_words] == GUARD_WORD) free_words++;
+    if (size) *size = IRQ_STACK;
+    return IRQ_STACK - free_words * 4;
+}
+
 static void enter_irq(void) { s_irq_depth++, s_ints = 0; }
 static void leave_irq(void) { s_irq_depth--, s_ints = 1; }
 
@@ -189,6 +206,19 @@ static int64_t next_due(void) {
 }
 
 #define MAX_CATCH_UP 8
+
+static void irq_round(void) {
+    int refreshes = 0;
+    do {
+        if (xd_pad_due() <= xd_host_ticks()) xd_pad_run(xd_host_ticks());
+    } while (++refreshes <= MAX_CATCH_UP && xd_vi_run());
+    if (refreshes > MAX_CATCH_UP) xd_irq_flag = 1;
+    for (xd_irq *irq = take_posted(), *next; irq; irq = next) {
+        next = next_posted(irq);
+        irq->run(irq);
+    }
+    if (xd_alarm_due() != INT64_MAX) xd_alarm_run(xd_host_ticks());
+}
 
 /* One round of whatever is waiting. Work that arrives meanwhile leaves the flag
  * set for the next call: a chain of quick disc reads, each started by the last
@@ -202,16 +232,11 @@ void xd_irq_poll(void) {
     /* Clear first: whatever is posted from here on sets it again. */
     __atomic_exchange_n(&xd_irq_flag, 0, __ATOMIC_ACQ_REL);
     enter_irq();
-    int refreshes = 0;
-    do {
-        if (xd_pad_due() <= xd_host_ticks()) xd_pad_run(xd_host_ticks());
-    } while (++refreshes <= MAX_CATCH_UP && xd_vi_run());
-    if (refreshes > MAX_CATCH_UP) xd_irq_flag = 1;
-    for (xd_irq *irq = take_posted(), *next; irq; irq = next) {
-        next = next_posted(irq);
-        irq->run(irq);
+    if (s_irq_depth > 1) irq_round(); /* a handler let more in: already on that stack */
+    else {
+        xd_ctx_call(s_irq_stack + IRQ_STACK / 4, irq_round);
+        xd_stack_check(s_irq_stack, "an interrupt handler");
     }
-    if (xd_alarm_due() != INT64_MAX) xd_alarm_run(xd_host_ticks());
     leave_irq();
     if (s_want_switch && !s_irq_depth) reschedule(0);
 }
@@ -604,4 +629,5 @@ void xd_sched_init(void) {
     s_main.priority = s_main.base = 16;
     s_main.ints = 1;
     list_thread(&s_main);
+    for (u32 i = 0; i < IRQ_STACK / 4; i++) s_irq_stack[i] = GUARD_WORD;
 }

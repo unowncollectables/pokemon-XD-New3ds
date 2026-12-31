@@ -1,5 +1,6 @@
 #include "pica_sim.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -7,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <utility>
 
 namespace sim {
 std::vector<Draw> draws;

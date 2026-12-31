@@ -1,8 +1,8 @@
 # Graphics start-up and picture loop
 
-**State:** tested on a PC only, on a simulated 3DS, with made-up scenes. The files for the 3DS
-compile for the 3DS's kind of processor with a general ARM compiler (GCC 13) and the real headers of libctru and
-citro3d, but were never built with devkitARM, and nothing here has run on a 3DS or in an emulator.
+**State:** tested on a PC only, on a simulated 3DS, with made-up scenes. devkitARM has built
+it into `graphics_test`, which ran out of stack in an emulator before its first picture. That is fixed (see [Stacks](#stacks)) and
+hasn't been tried there again. Nothing here has run on a 3DS.
 
 This part starts the 3DS's graphics when the game asks for them, plays the drawing commands the game has recorded,
 joins geometry, textures and materials into real draws, makes the game's copies of the screen, tells the
@@ -49,7 +49,7 @@ In `platform/n3ds/gx/` unless a path is given:
 | `render.*` | The one place where draws are made: material, textures, light, fog, passes | the port's own parts; citro3d's source |
 | `render_screen.*` | What is drawn into, copies of it, finished pictures | Decompilation: `GXFrameBuf.c`, `layerEffect.cpp`; citro3d's and libctru's source |
 | `library/` | What the game's graphics library is compiled with | Decompilation: `src/dolphin/gx` |
-| `../include/xd_gx.h`, `xd_vertex_calls.h` | What the game's files are compiled with | Aurora: how its GX header is laid out |
+| `../include/xd_gx.h`, `xd_vertex_calls.h` | What the game's files are compiled with | Decompilation: which vertex calls there are and how the game uses the pipe |
 | `../compat/xd_matrix.c` | The library's matrix, vector and quaternion functions | Textbooks; Decompilation: `src/dolphin/mtx`, for signs and conventions |
 | `tools/fix_gx.py` | Changed copies of the graphics library, in the build folder | |
 | `tools/fix_drawing.py` | Changes two of the game's files in a copy | |
@@ -110,11 +110,22 @@ The picture a GameCube would make comes from a small software GameCube in `tests
 `pictures_game_source` it is worked out from the scene's numbers alone. The simulated 3DS in `tests/screen/chip.cpp` starts its
 work late, sees only memory that was flushed, and has 6 MB of video memory. Both are our reading of the chips, not the chips.
 
-`pictures_game_source` needs `XD_DECOMP`, `XD_GX_HEADERS` and a compiler with 32-bit libraries (g++-multilib);
+`pictures_game_source` needs `XD_DECOMP` and a compiler with 32-bit libraries (g++-multilib);
 without those libraries it is shown as skipped. It is one program of all 516 game files, the graphics library, and every part of the
 port but sound. The very first picture isn't compared: the game leaves out settings it thinks the chip has, and at
 that moment, with this scene, it is wrong about the first list. Its stream has no projection there, so a
 console wouldn't show those shapes either.
+
+## Stacks
+
+The first build with devkitARM showed that the 3DS test programs ran out of stack in an emulator: a program that asks for nothing gets 32 KB there, and
+working out a material alone took more. Now:
+
+- `mat_plan` and the ETC1 encoder keep what is big on the heap, for as long as they work. The longest materials take 15.8 KB of stack
+  as ARM code, a texture 2.1 KB. No function of the port takes more than 2 KB (`n3ds_program_links` looks).
+- In the game, the renderer runs on the [interrupts' own stack](system.md) of 64 KB and not on a game thread's.
+- The test programs ask for 64 KB. `material_program` and `pictures_room_program` run them on 32 KB with nothing readable below it; as ARM
+  code they take 5.8 KB and 17.7 KB, with the simulated 3DS on the same stack.
 
 ## On a 3DS
 
@@ -126,9 +137,8 @@ The build also makes the libraries `xd_graphics` and, with `XD_DECOMP`, `xd_gx_l
 
 ## Still missing for the first picture of the game
 
-1. **A 3DS program with the game in it.** No build step yet compiles the 516 game files with devkitARM and links them with the
-   port. On a PC they link: with every part in, the only names left are the 41 of the sound library, which the
-   3DS build makes as `xd_sound_library`.
+1. **The first start of [the 3DS program with the game in it](game-program.md).** It links with a general ARM compiler, and
+   has not been built with devkitARM yet.
 2. **The first run with the player's own disc.** No real room, model or movie has gone through this.
 3. The functions named in [the list of what is missing](system-missing.md) that stop when reached.
 

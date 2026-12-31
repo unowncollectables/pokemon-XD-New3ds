@@ -13,6 +13,9 @@ add_compile_options(-Wall -Wextra "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-fno-rtti>
 if(NOT NINTENDO_3DS)
   # The 3DS's compiler is another version, with new warnings of its own.
   add_compile_options(-Werror)
+else()
+  # Stacks are small there. What is bigger belongs on the heap; tests/arm/check_program.py insists on it.
+  add_compile_options(-Wframe-larger-than=2048)
 endif()
 
 # ---- The port -------------------------------------------------------------
@@ -155,13 +158,11 @@ if(XD_DECOMP)
 endif()
 
 if(NINTENDO_3DS)
-  # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows. An
-  # early state of this tree was built that way. The present one compiles with a
-  # general ARM compiler and hasn't been tried with devkitPro's yet.
+  # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows. That
+  # built the two test programs; the one with the game has only been compiled with
+  # a general ARM compiler.
   target_sources(xd_port PRIVATE platform/n3ds/audio/xd_out_ndsp.c)
-  target_sources(xd_system PRIVATE
-    platform/n3ds/os/ctr/main_ctr.c
-    platform/n3ds/os/ctr/xd_host_ctr.c)
+  target_sources(xd_system PRIVATE platform/n3ds/os/ctr/xd_host_ctr.c)
   target_sources(xd_movies PRIVATE
     platform/n3ds/movie/xd_movie_core2.c
     platform/n3ds/movie/xd_movie_y2r.c)
@@ -184,7 +185,9 @@ if(NINTENDO_3DS)
 
     # The game's graphics library, which turns its calls into commands. It writes
     # them to our rings instead of the GameCube's hardware (tools/fix_gx.py).
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    if(NOT Python3_EXECUTABLE) # tools/build-3ds.ps1 names the one of Windows
+      find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    endif()
     set(XD_GX_LIBRARY ${PROJECT_BINARY_DIR}/gx-library)
     execute_process(COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/fix_gx.py
       ${XD_DECOMP} ${XD_GX_LIBRARY} COMMAND_ERROR_IS_FATAL ANY)
@@ -192,9 +195,67 @@ if(NINTENDO_3DS)
     file(GLOB XD_GX_LIBRARY_FILES ${XD_GX_LIBRARY}/*.c)
     add_library(xd_gx_library STATIC ${XD_GX_LIBRARY_FILES})
     target_include_directories(xd_gx_library PRIVATE platform/n3ds/gx/library platform/n3ds/include ${XD_DECOMP}/include)
-    target_compile_options(xd_gx_library PRIVATE -w -fno-short-enums -fno-strict-aliasing -fwrapv
+    target_compile_options(xd_gx_library PRIVATE -w -Wno-incompatible-pointer-types -Wno-int-conversion
+      -Wno-implicit-function-declaration -fno-short-enums -fno-strict-aliasing -fwrapv
       -include ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/library/xd_gx_library.h)
     target_link_libraries(xd_gx_library PUBLIC xd_graphics)
+
+    # The game itself. Changed copies of its files are made in the build folder;
+    # the checkout is only read (tools/game_files.py, which knows the flags too).
+    set(XD_GAME ${PROJECT_BINARY_DIR}/game)
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/game_files.py
+      ${XD_DECOMP} ${XD_GAME} COMMAND_ERROR_IS_FATAL ANY)
+    foreach(tool game_files fix_32bit fix_unaligned fix_movies fix_drawing)
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tools/${tool}.py)
+    endforeach()
+    include(${XD_GAME}/game-files.cmake)
+    set(XD_GAME_SOURCES ${XD_GAME_C_FILES} ${XD_GAME_CXX_FILES})
+    set(XD_HSD_SOURCES ${XD_GAME_HSD_FILES})
+    list(REMOVE_ITEM XD_GAME_SOURCES ${XD_HSD_SOURCES})
+    list(TRANSFORM XD_GAME_SOURCES PREPEND ${XD_GAME}/src/)
+    list(TRANSFORM XD_HSD_SOURCES PREPEND ${XD_GAME}/src/)
+    list(TRANSFORM XD_GAME_C_FILES PREPEND ${XD_GAME}/src/)
+    set_source_files_properties(${XD_GAME_C_FILES} PROPERTIES LANGUAGE C)
+    set(number 0)
+    foreach(file IN LISTS XD_GAME_ONE_FILE)
+      set_source_files_properties(${XD_GAME}/src/${file} PROPERTIES COMPILE_OPTIONS "${XD_GAME_ONE_FILE_${number}}")
+      math(EXPR number "${number} + 1")
+    endforeach()
+    set(XD_GAME_INCLUDES ${PROJECT_SOURCE_DIR}/platform/n3ds/include ${PROJECT_SOURCE_DIR}/platform/n3ds/movie
+      ${XD_GAME}/include)
+    # Some files need the headers of the older library it is built on, before all others.
+    add_library(xd_game_hsd OBJECT ${XD_HSD_SOURCES})
+    target_include_directories(xd_game_hsd PRIVATE ${XD_GAME}/headers ${XD_GAME}/include/hsd_ref ${XD_GAME_INCLUDES})
+    add_library(xd_game STATIC ${XD_GAME_SOURCES} $<TARGET_OBJECTS:xd_game_hsd>)
+    target_include_directories(xd_game PRIVATE ${XD_GAME_INCLUDES})
+    foreach(part xd_game xd_game_hsd)
+      set_target_properties(${part} PROPERTIES C_EXTENSIONS ON CXX_EXTENSIONS ON CXX_STANDARD 20)
+      target_compile_options(${part} PRIVATE ${XD_GAME_FLAGS}
+        "$<$<COMPILE_LANGUAGE:C>:${XD_GAME_C_FLAGS}>" "$<$<COMPILE_LANGUAGE:CXX>:${XD_GAME_CXX_FLAGS}>")
+      foreach(header IN LISTS XD_GAME_FORCED_HEADERS)
+        target_compile_options(${part} PRIVATE "SHELL:-include \"${PROJECT_SOURCE_DIR}/platform/n3ds/include/${header}\"")
+      endforeach()
+    endforeach()
+
+    # The list that ties the addresses in the player's main.dol to this build.
+    set(XD_ADDRESSES ${PROJECT_BINARY_DIR}/xd_dol_map.s)
+    add_custom_command(OUTPUT ${XD_ADDRESSES}
+      COMMAND ${CMAKE_NM} $<TARGET_FILE:xd_game> > game-names.txt
+      COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_dol_map.py
+        --symbols ${XD_DECOMP}/config/GXXE01/symbols.txt --source ${XD_GAME}/src --nm game-names.txt --out ${XD_ADDRESSES}
+      WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
+      DEPENDS xd_game ${PROJECT_SOURCE_DIR}/tools/gen_dol_map.py VERBATIM)
+
+    # Everything in one program. All of the game's files go in, as in the tests:
+    # its disc files point at functions that no other function calls.
+    add_executable(pokemon_xd platform/n3ds/os/ctr/main_ctr.c ${XD_ADDRESSES})
+    add_dependencies(pokemon_xd xd_game)
+    target_link_libraries(pokemon_xd PRIVATE
+      -Wl,--whole-archive $<TARGET_FILE:xd_game> -Wl,--no-whole-archive
+      xd_sound_library xd_gx_library xd_graphics xd_movies xd_tables xd_system xd_port)
+    # libctru has enums of 1 byte. None goes from there to the game.
+    target_link_options(pokemon_xd PRIVATE -Wl,--no-enum-size-warning -Wl,-Map,pokemon_xd.map)
+    ctr_create_3dsx(pokemon_xd)
   endif()
 
   # Draws the game's fixed color set-ups with made-up colors and checks the pixels.
@@ -234,8 +295,31 @@ endif()
 # Repository rules: nothing from the game, no archives, no build output.
 add_test(NAME repo_contents
   COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/check_repo.py --history)
+
+# The 3DS half of this file, with a general ARM compiler: does everything compile,
+# and is every name there that isn't libctru's or citro3d's? Nothing is run.
+find_program(XD_ARM_GCC arm-none-eabi-gcc)
+find_program(XD_ARM_LINUX_GXX arm-linux-gnueabihf-g++)
+find_program(XD_QEMU_ARM qemu-arm)
+if(XD_ARM_GCC AND DEFINED ENV{LIBCTRU} AND DEFINED ENV{CITRO3D})
+  add_test(NAME n3ds_program_links COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/arm/check_program.py
+    ${PROJECT_BINARY_DIR}/n3ds-check ${XD_DECOMP})
+  set_tests_properties(n3ds_program_links PROPERTIES PROCESSORS 4)
+endif()
+# These tests again, as code for the 3DS's kind of processor
+if(XD_ARM_LINUX_GXX AND XD_QEMU_ARM AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME arm11_tests COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/arm/run_tests.py
+    ${PROJECT_BINARY_DIR}/arm11)
+  set_tests_properties(arm11_tests PROPERTIES PROCESSORS 4)
+endif()
+
+# A missing standard header can go unseen with one compiler and stop another.
+add_test(NAME repo_includes COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/repo/check_includes.py)
 add_test(NAME repo_check_itself
   COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/repo/test_check_repo.py)
+
+# Tests that run code on a small stack (tests/small_stack.h) switch to it with this.
+set(XD_OTHER_STACKS platform/n3ds/os/xd_ctx.S)
 
 # Textures
 add_library(xd_find_textures STATIC tools/xd_texconv/find_textures.cpp)
@@ -249,7 +333,7 @@ add_library(texture_samples STATIC tests/textures/gen_images.cpp)
 target_include_directories(texture_samples PUBLIC tests/textures)
 target_link_libraries(texture_samples PUBLIC xd_port)
 
-add_executable(test_textures tests/textures/test_textures.cpp)
+add_executable(test_textures tests/textures/test_textures.cpp ${XD_OTHER_STACKS})
 target_link_libraries(test_textures PRIVATE texture_samples)
 add_executable(test_texconv tests/textures/test_tool.cpp)
 target_link_libraries(test_texconv PRIVATE texture_samples xd_find_textures)
@@ -287,7 +371,7 @@ add_library(material_state STATIC
 target_include_directories(material_state PUBLIC tests/materials tests/mock3ds)
 target_link_libraries(material_state PUBLIC xd_port)
 
-add_executable(test_material_plans tests/materials/mat_unit_test.cpp)
+add_executable(test_material_plans tests/materials/mat_unit_test.cpp ${XD_OTHER_STACKS})
 target_link_libraries(test_material_plans PRIVATE xd_port)
 add_executable(test_material_setups tests/materials/mat_setups_test.cpp)
 target_link_libraries(test_material_setups PRIVATE xd_port)
@@ -301,7 +385,7 @@ add_test(NAME material_state COMMAND test_material_state
   ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/mat_light.pica ${XD_SHADER})
 add_test(NAME material_citro3d COMMAND test_material_citro3d)
 # The 3DS program that checks these on the 3DS itself, here on a simulated one
-add_executable(test_material_program tests/materials/n3ds/on_pc.cpp)
+add_executable(test_material_program tests/materials/n3ds/on_pc.cpp ${XD_OTHER_STACKS})
 target_link_libraries(test_material_program PRIVATE material_state)
 add_test(NAME material_program COMMAND test_material_program)
 add_test(NAME material_program_notices COMMAND test_material_program spoil)
@@ -413,7 +497,7 @@ endif()
 
 # System layer. Its tests run on a made-up machine with a made-up disc, each in
 # a process of its own; then once more with real threads, clock and files.
-set(XD_SYSTEM_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/run_tests.py)
+set(XD_SYSTEM_RUN ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/system/run_tests.py)
 add_executable(test_system
   tests/system/fake_disc.c
   tests/system/host_virtual.c
@@ -441,7 +525,7 @@ set_tests_properties(system_real_threads PROPERTIES RUN_SERIAL TRUE)
 
 # Data tables. The made-up module and the variables stand below 4 GB, where the
 # 32-bit addresses inside a table can reach them.
-set(XD_TABLES_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/tables/table_tests.py)
+set(XD_TABLES_RUN ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/tables/table_tests.py)
 add_executable(test_tables
   tests/system/fake_disc.c
   tests/system/host_virtual.c
@@ -511,29 +595,31 @@ if(XD_DECOMP)
   add_test(NAME material_census_game_source COMMAND material_census plain 4 40)
 
   # The system layer under the game's own thread, file, controller and save code.
-  # It needs graphics headers that are not ours either.
-  set(XD_GX_HEADERS "" CACHE PATH "Aurora's include folder, for the system layer's game-source test")
-  if(XD_GX_HEADERS)
-    # The game's files are compiled once, for all three tests.
-    set(XD_GAME_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
-      --work ${PROJECT_BINARY_DIR}/game-files)
-    add_test(NAME game_files_compile COMMAND ${XD_GAME_RUN} --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS})
-    add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
-    add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
-      --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
-    # The game's own drawing code and picture loop, on the simulated 3DS
-    add_test(NAME pictures_game_source COMMAND Python3::Interpreter
+  # The game's files are compiled once, for all these tests.
+  set(XD_GAME_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
+    --work ${PROJECT_BINARY_DIR}/game-files)
+  add_test(NAME game_files_compile COMMAND ${XD_GAME_RUN} --decomp ${XD_DECOMP})
+  add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
+  add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
+    --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
+  # The game's own drawing code and picture loop, on the simulated 3DS
+  add_test(NAME pictures_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+    --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER})
+  set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77)
+  if(XD_ARM_LINUX_GXX AND XD_QEMU_ARM)
+    add_test(NAME arm11_pictures_game_source COMMAND Python3::Interpreter
       ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
-      --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS} --shader ${XD_JOINED_SHADER})
-    set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77)
-    # The game's own movie player on the decoder
-    add_test(NAME movies_game_source COMMAND Python3::Interpreter
-      ${PROJECT_SOURCE_DIR}/tests/movies/game_source/run_movie_tests.py --work ${PROJECT_BINARY_DIR}/game-files)
-    set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
-    set_tests_properties(system_game_source tables_game_source movies_game_source pictures_game_source
-      PROPERTIES FIXTURES_REQUIRED game_files)
-    set_tests_properties(tables_game_source movies_game_source pictures_game_source PROPERTIES PROCESSORS 4)
+      --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --arm)
+    set_tests_properties(arm11_pictures_game_source PROPERTIES PROCESSORS 4 FIXTURES_REQUIRED game_files)
   endif()
+  # The game's own movie player on the decoder
+  add_test(NAME movies_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/movies/game_source/run_movie_tests.py --work ${PROJECT_BINARY_DIR}/game-files)
+  set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
+  set_tests_properties(system_game_source tables_game_source movies_game_source pictures_game_source
+    PROPERTIES FIXTURES_REQUIRED game_files)
+  set_tests_properties(tables_game_source movies_game_source pictures_game_source PROPERTIES PROCESSORS 4)
 
   # The game's own save code, as on a 3DS and as on a GameCube, reads converted saves.
   if(XD_CLANG AND XD_LLD)

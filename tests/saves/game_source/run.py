@@ -89,6 +89,7 @@ def flags():
              "-I" + os.path.join(LAYER, "include"), "-I" + os.path.join(changed, "include"),
              "-include", os.path.join(LAYER, "include", "xd_ptr32.h"),
              "-include", os.path.join(LAYER, "include", "xd_compat.h")])
+GX = ["-include", os.path.join(LAYER, "include", "xd_gx.h")]  # only the game's own files draw
 
 
 CXX = ["-std=gnu++20", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics", "-Wno-c++11-narrowing",
@@ -102,7 +103,7 @@ def compile_all(sources, extra=()):
     def one(job):
         side, src = job
         obj = os.path.join(work, side, os.path.basename(src) + ".o")
-        must(["clang", *SIDES[side], *base, *(CXX if src.endswith(".cpp") else []), *extra, "-c", src, "-o", obj])
+        must(["clang", *SIDES[side], *base, *(CXX + GX if src.startswith(changed) else CXX if src.endswith(".cpp") else []), *extra, "-c", src, "-o", obj])
         return obj
     for side in SIDES:
         os.makedirs(os.path.join(work, side), exist_ok=True)

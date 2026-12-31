@@ -57,6 +57,9 @@ add_library(xd_system STATIC
   platform/n3ds/ar/ar.c
   platform/n3ds/card/card.c
   platform/n3ds/card/card_fs.c
+  platform/n3ds/card/xd_save.c
+  platform/n3ds/card/xd_save_card.c
+  platform/n3ds/card/xd_save_map.c
   platform/n3ds/compat/xd_missing.c
   platform/n3ds/compat/xd_runtime.c
   platform/n3ds/dvd/dol.c
@@ -327,6 +330,7 @@ add_executable(test_system
   tests/system/host_virtual.c
   tests/system/stand_ins.c
   tests/system/test_card.c
+  tests/system/test_card_save.c
   tests/system/test_disc.c
   tests/system/test_gsthread.c
   tests/system/test_io.c
@@ -363,8 +367,18 @@ target_link_options(test_tables PRIVATE -no-pie)
 add_test(NAME tables COMMAND ${XD_TABLES_RUN} --program $<TARGET_FILE:test_tables>)
 add_test(NAME tables_other_processors COMMAND ${XD_TABLES_RUN} --others ${PROJECT_BINARY_DIR}/tables-others)
 
+# Saves: the PC program that converts one, and its tests, which build it again
+# with checkers and with other compilers.
+add_executable(xd_saveconv tools/xd_saveconv.c)
+target_include_directories(xd_saveconv PRIVATE platform/n3ds/card)
+target_link_libraries(xd_saveconv PRIVATE xd_system)
+add_test(NAME saves COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/saves/run_tests.py)
+set_tests_properties(saves PROPERTIES PROCESSORS 4)
+
 # Tests with the game's own source, from XD_DECOMP.
 if(XD_DECOMP)
+  find_program(XD_CLANG clang)
+  find_program(XD_LLD ld.lld)
   set(XD_GAME_DIR ${PROJECT_BINARY_DIR}/game-source)
   set(XD_GAME_TEST ${PROJECT_SOURCE_DIR}/tests/geo/game_source)
   add_custom_command(OUTPUT ${XD_GAME_DIR}/libgame.a
@@ -424,6 +438,14 @@ if(XD_DECOMP)
     set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
     set_tests_properties(system_game_source tables_game_source movies_game_source PROPERTIES FIXTURES_REQUIRED game_files)
     set_tests_properties(tables_game_source movies_game_source PROPERTIES PROCESSORS 4)
+  endif()
+
+  # The game's own save code, as on a 3DS and as on a GameCube, reads converted saves.
+  if(XD_CLANG AND XD_LLD)
+    add_test(NAME saves_game_source COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/saves/game_source/run.py
+      --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/saves-game --full)
+    set_tests_properties(saves_game_source PROPERTIES PROCESSORS 4)
   endif()
 
   # The game's own sound library, playing through the mixer on the system layer

@@ -195,6 +195,6 @@ const Test t_rel[] = {
     S(odd_place), S(unknown_variable), S(stored_twice), S(wild_places), S(wild_list), S(flag_words_too_long), TEST_LIST_END};
 /* The system layer's runner has a slot for each of its own groups. */
 const Test t_sched[] = {TEST_LIST_END}, t_time[] = {TEST_LIST_END}, t_gsthread[] = {TEST_LIST_END},
-           t_disc[] = {TEST_LIST_END}, t_io[] = {TEST_LIST_END}, t_card[] = {TEST_LIST_END};
+           t_disc[] = {TEST_LIST_END}, t_io[] = {TEST_LIST_END}, t_card[] = {TEST_LIST_END}, t_card_save[] = {TEST_LIST_END};
 void* GXSetDrawSyncCallback(void* callback);
 void* GXSetDrawSyncCallback(void* callback) { return callback; }

@@ -61,7 +61,7 @@ From the undefined names of the 517 compiled game files, and reading the callers
 `CARDInit`, `CARDProbeEx`, `CARDMountAsync`, `CARDCheckAsync`, `CARDFormatAsync`, `CARDUnmount`, `CARDCreateAsync`, `CARDFastOpen`, `CARDClose`, `CARDDeleteAsync`, `CARDReadAsync`, `CARDWriteAsync`, `CARDGetStatus`, `CARDSetStatusAsync`, `CARDGetAttributes`, `CARDSetAttributesAsync`, `CARDGetSerialNo`, `CARDFreeBlocks`, `CARDGetResultCode`, `CARDCancel`
 
 - One caller, `memcard.cpp`. It starts one operation and asks `CARDGetResultCode` every frame.
-- File `PokemonXD`, 0x56000 bytes, blocks of 0x2000. The card's serial number is stored in the save, and a different one makes the game refuse it.
+- File `PokemonXD`, 0x56000 bytes, blocks of 0x2000. The card's serial number is stored in the save. A game being played is not saved over a file with another number.
 - The callback given to `CARDMountAsync` means "card pulled out" and never fires here.
 
 ## Modules

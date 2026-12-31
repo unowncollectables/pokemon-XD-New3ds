@@ -9,7 +9,7 @@ int t_checks;
 static const char* s_expect;
 static int s_expect_exit, s_exit_restart;
 static uint32_t s_exit_code;
-static const Test* const k_all[] = {t_sched, t_time, t_gsthread, t_disc, t_rel, t_io, t_card};
+static const Test* const k_all[] = {t_sched, t_time, t_gsthread, t_disc, t_rel, t_io, t_card, t_card_save};
 
 #ifdef BARE32
 long sys3(long n, long a, long b, long c);

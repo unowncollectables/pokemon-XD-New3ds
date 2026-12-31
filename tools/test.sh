@@ -21,7 +21,9 @@ elif [ -z "${XD_GX_HEADERS:-}" ]; then
   echo "NOT RUN: the system layer with the game's own code. Set XD_GX_HEADERS to Aurora's include folder to run it."
 fi
 if ! command -v clang >/dev/null; then
-  echo "NOT RUN: the compile of the system layer for the 3DS's processor. It needs clang."
+  echo "NOT RUN: the compile of the system layer for the 3DS's processor, and the saves with the game's own code. They need clang."
+elif [ -n "${XD_DECOMP:-}" ] && ! command -v ld.lld >/dev/null; then
+  echo "NOT RUN: the saves with the game's own code. They need clang and ld.lld."
 fi
 if grep -q '^XD_FFMPEG.*NOTFOUND' build/host/CMakeCache.txt; then
   echo "NOT RUN: the check of our sound decoder against ffmpeg's. It needs ffmpeg."

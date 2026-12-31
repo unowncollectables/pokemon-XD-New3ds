@@ -20,12 +20,14 @@ don't open issues asking for game files, and don't attach any.
 | `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/gx/` | [Materials](docs/materials.md): color mixing, lighting, blending, fog and heat haze as 3DS settings | Tested on a PC. Heat haze is approximate, and highlights per pixel have no shader yet. Not built for the 3DS yet |
 | `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
-| `platform/n3ds/` `os/`, `vi/`, `pad/`, `si/`, `dvd/`, `ar/`, `card/`, `hooks/` | [System layer](docs/system.md): threads, memory, time, screen timing, controls, disc files and memory cards, as the game expects them | Tested on a PC, with the game's own thread, file and save code too. Its 3DS side has never run, and a save won't load on a GameCube |
+| `platform/n3ds/` `os/`, `vi/`, `pad/`, `si/`, `dvd/`, `ar/`, `card/`, `hooks/` | [System layer](docs/system.md): threads, memory, time, screen timing, controls, disc files and memory cards, as the game expects them | Tested on a PC, with the game's own thread, file and save code too. Its 3DS side has never run |
+| `platform/n3ds/card/` | [Saves](docs/saves.md): keeps the game's save in the GameCube's byte order on the card, so that it also loads there and in Dolphin | Tested on a PC with made-up saves, read by the game's own save code. American version only. Never tried with a real save, a GameCube or Dolphin |
 | `platform/n3ds/tables/` | [Data tables](docs/tables.md): turns the game's Pokemon, move, item, battle, room and sound tables into the 3DS's byte order | Tested on a PC with made-up tables, read by the game's own code. Never tried with the real disc |
 | `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player, 3DS output, and the layer that puts the game's own sound library on top | Tested on a PC, with that library playing made-up sounds. Never heard on a 3DS |
 | `platform/n3ds/movie/` | [Movies](docs/movies.md): picture and sound decoder, on the extra core, the 3DS's color converter, and the drawing | Tested on a PC with made-up movies: under the game's own movie player, and drawn on a simulated 3DS screen. The graphics start-up it hooks into isn't written yet. Not built for the 3DS yet |
 | `tools/xd_movie_check/` | PC program that reports on the movies in the player's own files | Tested on made-up files only |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
+| `tools/xd_saveconv.c` | PC program that shows and converts a save, and moves it onto or off a memory card file | Tested on made-up files only |
 | `tests/` | Tests that run on a PC with made-up data | Working |
 | `tools/` | The test command and the repository check | Working |
 | `docs/` | Design notes, and [how parts are added](docs/adding-a-part.md) | |

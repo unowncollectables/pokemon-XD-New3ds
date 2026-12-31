@@ -64,8 +64,8 @@ threads made and finished, chained reads, four saves and a load.
 
 The tests replace eight game functions: `GSlogWrite`, `OSPanic`, `winMsgOpen`, `winMsgClose`,
 `menuSubOpenYesNo`, `floorMakeSaveData`, `floorMemoryCardSaveCallback` and
-`Hero::setRestertPos`. So the state of the current area in a save, and the save messages, were
-not tested.
+`Hero::setRestertPos`. So the save messages were not tested here. The
+state of the current area is tested in [Saves](saves.md).
 
 These are compile and PC checks. This is not a matching build and not a 3DS build.
 
@@ -82,7 +82,7 @@ These are compile and PC checks. This is not a matching build and not a 3DS buil
 
 The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and formatted on first use. An existing file is never replaced; a damaged one is repaired from its second copy or reported to the game. Cutting the power was tested at more than 300 points of a save: the card is usable after each.
 
-**The save inside it is not a console save.** The decomp's portable code writes XD's numbers in little-endian order. The card opens in card tools, but a save from this port will not load on a GameCube or in Dolphin, or the other way round. Fixing that means converting the game's save structures, which nobody has done.
+**The save inside it is a GameCube save.** The game keeps its numbers low byte first here, so `card.c` converts XD's own file on its way to and from the card. [Saves](saves.md) has the details.
 
 ## What the other parts need
 

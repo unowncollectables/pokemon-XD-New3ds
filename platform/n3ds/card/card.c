@@ -10,6 +10,7 @@
  * each flushed before the next. */
 #include "../os/xd_internal.h"
 #include "card_fs.h"
+#include "xd_save_card.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -360,6 +361,18 @@ s32 CARDDeleteAsync(s32 chan, const char* name, CARDCallback cb) {
     return submit(STEP_DIR, STEP_MAP, cb);
 }
 
+/* XD's own file changes byte order on its way, see xd_save_card.h. A save that
+ * cannot be converted stops the program before anything is written to it. */
+static struct {
+    void* addr;
+    u32 length, offset;
+} s_save_read;
+
+static void save_read_done(void) {
+    char why[256];
+    if (!xd_save_card_read_done(s_save_read.addr, s_save_read.length, s_save_read.offset, why)) xd_fatal("%s", why);
+}
+
 static s32 transfer(CARDFileInfo* info, void* addr, s32 length, s32 offset, int write, CARDCallback cb) {
     s32 unit = write ? (s32)XD_CARD_BLOCK : 512;
     if (info->chan < 0 || length <= 0 || offset < 0 || length % unit || offset % unit) return CARD_RESULT_FATAL_ERROR;
@@ -370,12 +383,24 @@ static s32 transfer(CARDFileInfo* info, void* addr, s32 length, s32 offset, int 
     if (r < 0) return leave(r);
     if ((u32)offset + (u32)length > e.length * XD_CARD_BLOCK) return leave(CARD_RESULT_LIMIT);
     begin();
-    s_op.data = addr;
-    s_op.length = (u32)length;
+    xd_save_card_step step = {addr, (u32)length, (u32)offset};
+    if (xd_save_card_is_ours(e.game, e.company, e.name, e.length * XD_CARD_BLOCK)) {
+        char why[256];
+        if (!write) {
+            s_save_read.addr = addr, s_save_read.length = (u32)length, s_save_read.offset = (u32)offset;
+            xd_save_card_read(addr, (u32)length, (u32)offset, &step);
+            s_op.after = save_read_done;
+        } else if (!xd_save_card_write(addr, (u32)length, (u32)offset, &step, why)) {
+            xd_fatal("%s", why);
+        }
+        if (!step.data) step.data = addr;
+    }
+    s_op.data = step.data;
+    s_op.length = step.length;
     s_op.write = write;
-    s_op.offset = (u32)offset % XD_CARD_BLOCK;
+    s_op.offset = step.offset % XD_CARD_BLOCK;
     s_op.block = e.first;
-    for (u32 i = (u32)offset / XD_CARD_BLOCK; i; i--) s_op.block = xd_card_next(&s_fs, s_op.block);
+    for (u32 i = step.offset / XD_CARD_BLOCK; i; i--) s_op.block = xd_card_next(&s_fs, s_op.block);
     if (s_op.block == XD_CARD_NONE) return leave(CARD_RESULT_BROKEN);
     info->offset = offset;
     if (!write) return submit(STEP_NONE, STEP_NONE, cb);

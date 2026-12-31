@@ -37,8 +37,8 @@ static void mount(void) {
 }
 static CARDFileInfo I;
 static void create_save(void) {
-    EQ(CARDOpen(0, "PokemonXD", &I), CARD_RESULT_NOFILE);
-    EQ(wait(CARDCreateAsync(0, "PokemonXD", SAVE_SIZE, &I, 0)), 0);
+    EQ(CARDOpen(0, "SomeSave", &I), CARD_RESULT_NOFILE);
+    EQ(wait(CARDCreateAsync(0, "SomeSave", SAVE_SIZE, &I, 0)), 0);
     CARDStat st;
     EQ(CARDGetStatus(0, I.fileNo, &st), 0);
     st.bannerFormat = 2, st.iconAddr = 0x40, st.commentAddr = 0, st.iconFormat = 0x5, st.iconSpeed = 0xF;
@@ -77,7 +77,7 @@ static void whole_life(void) {
     mount(); /* the next start */
     EQ(CARDGetSerialNo(0, &serial2), 0);
     CHECK(serial == serial2);
-    EQ(CARDOpen(0, "PokemonXD", &I), 0);
+    EQ(CARDOpen(0, "SomeSave", &I), 0);
     EQ(I.length, SAVE_SIZE);
     EQ(wait(CARDReadAsync(&I, E, SAVE_SIZE, 0, 0)), 0);
     CHECK(!memcmp(D, E, SAVE_SIZE));
@@ -87,10 +87,10 @@ static void whole_life(void) {
     CARDGetStatus(0, I.fileNo, &st);
     CHECK(!memcmp(st.gameName, "GXXE01", 6));
     EQ(st.iconAddr, 0x40), EQ(st.offsetBanner, 0x40), EQ(st.offsetIcon[0], 0x1840), EQ(st.offsetIconTlut, 0x2040);
-    EQ(wait(CARDDeleteAsync(0, "PokemonXD", 0)), 0);
+    EQ(wait(CARDDeleteAsync(0, "SomeSave", 0)), 0);
     EQ(CARDFreeBlocks(0, &bytes, &files), 0);
     EQ(bytes, 251 * 0x2000);
-    EQ(CARDOpen(0, "PokemonXD", &I), CARD_RESULT_NOFILE);
+    EQ(CARDOpen(0, "SomeSave", &I), CARD_RESULT_NOFILE);
 }
 
 /* Every kind of banner and icon, against places added up by hand. */
@@ -126,10 +126,10 @@ static void limits(void) {
     start_system(DISC_FOLDER);
     mount();
     create_save();
-    EQ(CARDCreateAsync(0, "PokemonXD", 0x2000, &I, 0), CARD_RESULT_EXIST);
+    EQ(CARDCreateAsync(0, "SomeSave", 0x2000, &I, 0), CARD_RESULT_EXIST);
     EQ(CARDCreateAsync(0, "big", 0x2000 * 209, &I, 0), CARD_RESULT_INSSPACE);
     EQ(CARDCreateAsync(0, "odd", 0x1000, &I, 0), CARD_RESULT_FATAL_ERROR);
-    CARDOpen(0, "PokemonXD", &I);
+    CARDOpen(0, "SomeSave", &I);
     EQ(CARDWriteAsync(&I, D, 0x2000, SAVE_SIZE, 0), CARD_RESULT_LIMIT);
     EQ(CARDWriteAsync(&I, D, 0x200, 0, 0), CARD_RESULT_FATAL_ERROR);
     vh_fail_writes = 1;
@@ -209,8 +209,8 @@ static void after_cut(const u8* before, u32 size, int ops, u32 sectors, u32 skip
         if (!xd_card_used(&fs, f)) continue;
         xd_card_entry e;
         xd_card_get(&fs, f, &e);
-        CHECK(!strcmp(e.name, "PokemonXD") || !strcmp(e.name, "other"));
-        found += !strcmp(e.name, "PokemonXD");
+        CHECK(!strcmp(e.name, "SomeSave") || !strcmp(e.name, "other"));
+        found += !strcmp(e.name, "SomeSave");
         used += e.length;
     }
     EQ(xd_card_free_blocks(&fs) + used, 251);
@@ -232,11 +232,11 @@ static void power_cut(void) {
         memcpy(before, live, size);
         vh_op_count = 0, vh_record = 1;
         switch (act) {
-        case 0: EQ(wait(CARDCreateAsync(0, "PokemonXD", SAVE_SIZE, &I, 0)), 0); break;
+        case 0: EQ(wait(CARDCreateAsync(0, "SomeSave", SAVE_SIZE, &I, 0)), 0); break;
         case 1: EQ(wait(CARDWriteAsync(&I, D, SAVE_SIZE, 0, 0)), 0); break;
         case 2: EQ(wait(CARDSetAttributesAsync(0, I.fileNo, 0x18, 0)), 0); break;
         case 3: EQ(wait(CARDWriteAsync(&I, D, 0x2000, 0x4000, 0)), 0); break;
-        case 4: EQ(wait(CARDDeleteAsync(0, "PokemonXD", 0)), 0); break;
+        case 4: EQ(wait(CARDDeleteAsync(0, "SomeSave", 0)), 0); break;
         }
         vh_record = 0;
         CHECK(vh_op_count >= 2);
@@ -262,9 +262,9 @@ static void damaged_card(void) {
     /* one bad copy of each kind: mount says broken, check repairs the first */
     img[0x2000 + 70] ^= 1;
     EQ(wait(CARDMountAsync(0, W, 0, 0)), CARD_RESULT_BROKEN);
-    EQ(CARDOpen(0, "PokemonXD", &I), CARD_RESULT_BROKEN);
+    EQ(CARDOpen(0, "SomeSave", &I), CARD_RESULT_BROKEN);
     EQ(wait(CARDCheckAsync(0, 0)), 0);
-    EQ(CARDOpen(0, "PokemonXD", &I), 0);
+    EQ(CARDOpen(0, "SomeSave", &I), 0);
     CARDUnmount(0);
     EQ(wait(CARDMountAsync(0, W, 0, 0)), 0); /* the repair is on the card */
     CARDUnmount(0);

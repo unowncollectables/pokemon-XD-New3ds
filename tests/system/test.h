@@ -32,7 +32,7 @@ static inline void t_same(const char* file, int line, const char* what, long lon
 
 typedef struct Test { const char* name; void (*run)(void); } Test;
 #define TEST_LIST_END {0, 0}
-extern const Test t_sched[], t_time[], t_gsthread[], t_disc[], t_rel[], t_io[], t_card[];
+extern const Test t_sched[], t_time[], t_gsthread[], t_disc[], t_rel[], t_io[], t_card[], t_card_save[];
 #ifdef __cplusplus
 }
 #endif

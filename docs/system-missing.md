@@ -17,4 +17,4 @@ Written here, but only to stop with their name when reached:
 Not a missing name, but missing work:
 
 1. **Address list from a full build.** `gen_dol_map.py` was run on object files made on a PC: 14 names the game asks for, 8,751 addresses, and all 249 variables and functions that the battle scripts name are covered. C++ methods and overloaded functions are left out, since our compiler spells them differently; a module that points at one stops with the address.
-2. **Save-state of the current area.** Needs the script engine running, so it is untested.
+2. **Save-state of the current area.** The game's own code for it writes and reads it right on a PC, see [Saves](saves.md). It has not run together with a real room and its scripts.

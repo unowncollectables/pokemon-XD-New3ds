@@ -85,20 +85,23 @@ ScreenMap screenMap(const XfState& xf, const BpState& bp, const ScreenTarget& t)
   return r;
 }
 
-IntRect scissorRect(const BpState& bp, const ScreenTarget& t) {
+EfbRect efbScissor(const BpState& bp) {
   float ox, oy;
   rasterOffset(bp, ox, oy);
   const uint32_t tl = bp.reg[kBpScissorTL], br = bp.reg[kBpScissorBR];
-  const float x0 = float(tl >> 12 & 0x7FF) - ox, y0 = float(tl & 0x7FF) - oy;
-  const float x1 = float(br >> 12 & 0x7FF) + 1 - ox, y1 = float(br & 0x7FF) + 1 - oy;
+  return {float(tl >> 12 & 0x7FF) - ox, float(tl & 0x7FF) - oy, float(br >> 12 & 0x7FF) + 1 - ox, float(br & 0x7FF) + 1 - oy};
+}
+
+IntRect scissorRect(const BpState& bp, const ScreenTarget& t) {
+  const EfbRect e = efbScissor(bp);
   const float kx = t.dstW / t.srcW, ky = t.dstH / t.srcH;
   auto px = [&](float x) { return int(std::floor(t.dstX + (x - t.srcX) * kx + 0.5f)); };
   auto py = [&](float y) { return int(std::floor(t.dstY + (y - t.srcY) * ky + 0.5f)); };
   // The picture never leaves its frame, whatever the game's scissor says.
   const int fx0 = clampi(int(std::floor(t.dstX + 0.5f)), 0, t.width), fx1 = clampi(int(std::floor(t.dstX + t.dstW + 0.5f)), 0, t.width);
   const int fy0 = clampi(int(std::floor(t.dstY + 0.5f)), 0, t.height), fy1 = clampi(int(std::floor(t.dstY + t.dstH + 0.5f)), 0, t.height);
-  const int sx0 = clampi(px(x0), fx0, fx1), sx1 = clampi(px(x1), fx0, fx1);
-  const int sy0 = clampi(py(y0), fy0, fy1), sy1 = clampi(py(y1), fy0, fy1);
+  const int sx0 = clampi(px(e.x0), fx0, fx1), sx1 = clampi(px(e.x1), fx0, fx1);
+  const int sy0 = clampi(py(e.y0), fy0, fy1), sy1 = clampi(py(e.y1), fy0, fy1);
   if (sx1 <= sx0 || sy1 <= sy0) return {};
   if (t.turned) return {t.height - sy1, t.width - sx1, sy1 - sy0, sx1 - sx0};
   return {sx0, t.height - sy1, sx1 - sx0, sy1 - sy0};
@@ -112,11 +115,47 @@ Cull cullMode(const BpState& bp) {
   return kMap[c];
 }
 
-DepthRange depthRange(const XfState& xf, bool reversed) {
+namespace {
+bool orthographic(const XfState& xf) { return xf.reg[kXfProjection + 6] & 1; }
+bool depthOn(const BpState& bp) { return bp.reg[kBpZMode] & 1; }                                       // off also means not written
+bool depthWritten(const BpState& bp) { return (bp.reg[kBpZMode] & 0x11) == 0x11; }
+bool depthCompared(const BpState& bp) { return depthOn(bp) && (bp.reg[kBpZMode] >> 1 & 7) != 7; }      // 7: always passes
+bool close(float a, float b) { return std::fabs(a - b) <= 1e-5f * std::fabs(a); }
+}  // namespace
+
+bool DepthScene::wantsViewZ(const GpuState& st) const {
+  return perspective_ && orthographic(st.xf) && (depthWritten(st.bp) || depthCompared(st.bp));
+}
+
+xdgx::DepthMap DepthScene::choose(const GpuState& st, float lo, float hi, bool& mixed) {
   constexpr float kFull = 1.0f / 16777216.0f;
-  const float s = xf.regF(kXfViewport + 2) * kFull, o = xf.regF(kXfViewport + 5) * kFull;
-  if (reversed) return {-s, 1.0f - o};
-  return {s, o};
+  const float range = st.xf.regF(kXfViewport + 2) * kFull, farZ = st.xf.regF(kXfViewport + 5) * kFull;
+  const float p4 = st.xf.regF(kXfProjection + 4), p5 = st.xf.regF(kXfProjection + 5);
+  const bool ortho = orthographic(st.xf), compared = depthCompared(st.bp), written = depthWritten(st.bp);
+  xdgx::DepthMap m;
+  if (wantsViewZ(st)) {
+    m = xdgx::depthMapOver(p4_, p5_, p4, p5, range, farZ, lo, hi);
+    mixed = m.scale != 0;
+  } else {
+    m = xdgx::depthMap(p4, p5, ortho, range, farZ);
+    if (m.wBuffer) mixed = compared && (flat_ || m.scale != 0 || (perspective_ && !(close(p4, p4_) && close(p5, p5_))));
+  }
+  if (!written) return m;
+  const EfbRect r = efbScissor(st.bp);
+  if (!perspective_ && !flat_) drawn_ = r;
+  drawn_ = {std::fmin(drawn_.x0, r.x0), std::fmin(drawn_.y0, r.y0), std::fmax(drawn_.x1, r.x1), std::fmax(drawn_.y1, r.y1)};
+  if (m.wBuffer) { perspective_ = true; p4_ = p4; p5_ = p5; }
+  else if (!perspective_) flat_ = true;
+  return m;
+}
+
+void DepthScene::copied(const BpState& bp) {
+  if (!(bp.reg[kBpCopy] >> 11 & 1) || !(bp.reg[kBpZMode] >> 4 & 1)) return;  // no clear, or not of depth
+  const uint32_t at = bp.reg[kBpCopySource], size = bp.reg[kBpCopySize];
+  const float x = float(at & 0x3FF), y = float(at >> 10 & 0x3FF);
+  const float x1 = x + float(size & 0x3FF) + 1, y1 = y + float(size >> 10 & 0x3FF) + 1;
+  // The scissor may hang over the EFB's edge; nothing is drawn out there.
+  if (x <= std::fmax(drawn_.x0, 0.0f) && y <= std::fmax(drawn_.y0, 0.0f) && x1 >= std::fmin(drawn_.x1, 640.0f) && y1 >= std::fmin(drawn_.y1, 528.0f)) forget();
 }
 
 TexGenInfo TexGenInfo::from(const XfState& xf, int coord) {

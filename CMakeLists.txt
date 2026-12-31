@@ -21,12 +21,19 @@ add_library(xd_port STATIC
   platform/n3ds/audio/xd_wave.c
   platform/n3ds/compat/xd_fused.c
   platform/n3ds/compat/xd_kernels.c
+  platform/n3ds/gx/depth_map.cpp
   platform/n3ds/gx/geo_batch.cpp
   platform/n3ds/gx/geo_cp.cpp
   platform/n3ds/gx/geo_frontend.cpp
   platform/n3ds/gx/geo_mesh.cpp
   platform/n3ds/gx/geo_vertex.cpp
   platform/n3ds/gx/geo_xform.cpp
+  platform/n3ds/gx/mat_fog.cpp
+  platform/n3ds/gx/mat_light.cpp
+  platform/n3ds/gx/mat_plan.cpp
+  platform/n3ds/gx/mat_regs.cpp
+  platform/n3ds/gx/mat_state.cpp
+  platform/n3ds/gx/mat_warp.cpp
   platform/n3ds/gx/tex_cache.cpp
   platform/n3ds/gx/tex_convert.cpp
   platform/n3ds/gx/tex_etc1.cpp
@@ -48,6 +55,7 @@ if(NINTENDO_3DS)
   target_sources(xd_port PRIVATE
     platform/n3ds/audio/xd_out_ndsp.c
     platform/n3ds/gx/geo_citro3d.cpp
+    platform/n3ds/gx/mat_citro3d.cpp
     platform/n3ds/gx/tex_citro3d.cpp)
   return()
 endif()
@@ -112,12 +120,35 @@ set(XD_SHADER ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/geo.v.pica)
 add_library(geometry_rig STATIC
   platform/n3ds/gx/geo_citro3d.cpp
   tests/geo/pica_sim.cpp)
-target_include_directories(geometry_rig PUBLIC tests/geo tests/geo/mock)
+target_include_directories(geometry_rig PUBLIC tests/geo tests/mock3ds)
 target_link_libraries(geometry_rig PUBLIC xd_port)
 
 add_executable(test_geometry tests/geo/geo_test.cpp)
 target_link_libraries(test_geometry PRIVATE geometry_rig)
 add_test(NAME geometry COMMAND test_geometry ${XD_SHADER})
+
+# Materials: colour stages, blending, lighting, fog and warps
+add_library(material_state STATIC
+  platform/n3ds/gx/mat_citro3d.cpp
+  tests/materials/mock_state.cpp)
+target_include_directories(material_state PUBLIC tests/materials tests/mock3ds)
+target_link_libraries(material_state PUBLIC xd_port)
+
+add_executable(test_material_plans tests/materials/mat_unit_test.cpp)
+target_link_libraries(test_material_plans PRIVATE xd_port)
+add_executable(test_material_state tests/materials/mat_state_test.cpp)
+target_link_libraries(test_material_state PRIVATE xd_port)
+add_executable(test_material_citro3d tests/materials/mat_citro3d_test.cpp)
+target_link_libraries(test_material_citro3d PRIVATE material_state)
+add_test(NAME material_plans COMMAND test_material_plans)
+add_test(NAME material_state COMMAND test_material_state
+  ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/mat_light.pica ${XD_SHADER})
+add_test(NAME material_citro3d COMMAND test_material_citro3d)
+
+# Geometry and materials drawing together
+add_executable(test_depth_fog tests/gx/depth_fog_test.cpp)
+target_link_libraries(test_depth_fog PRIVATE geometry_rig material_state)
+add_test(NAME depth_and_fog COMMAND test_depth_fog ${XD_SHADER})
 
 # Exact and fast math
 add_executable(test_fused tests/math/test_fused.cpp)
@@ -169,6 +200,35 @@ if(XD_DECOMP)
   add_dependencies(test_geometry_game_source game_source)
   target_link_libraries(test_geometry_game_source PRIVATE geometry_rig ${XD_GAME_DIR}/libgame.a)
   add_test(NAME geometry_game_source COMMAND test_geometry_game_source ${XD_SHADER})
+
+  # The materials part reads back what the game's graphics library writes.
+  set(XD_REGS_DIR ${PROJECT_BINARY_DIR}/game-registers)
+  set(XD_REGS_TEST ${PROJECT_SOURCE_DIR}/tests/materials/gx_regs)
+  add_custom_command(OUTPUT ${XD_REGS_DIR}/libgxregs.a
+    COMMAND ${CMAKE_COMMAND} -E env "XD_DECOMP=${XD_DECOMP}" sh ${XD_REGS_TEST}/build.sh ${XD_REGS_DIR}
+    DEPENDS ${XD_REGS_TEST}/build.sh ${XD_REGS_TEST}/game_side.c ${XD_REGS_TEST}/host.h
+    COMMENT "Building the game's graphics register source from ${XD_DECOMP}" VERBATIM)
+  add_custom_target(game_registers DEPENDS ${XD_REGS_DIR}/libgxregs.a)
+  add_executable(test_material_registers ${XD_REGS_TEST}/gx_regs_test.cpp)
+  add_dependencies(test_material_registers game_registers)
+  target_link_libraries(test_material_registers PRIVATE xd_port ${XD_REGS_DIR}/libgxregs.a)
+  add_test(NAME material_registers_game_source COMMAND test_material_registers)
+
+  # Every material the game's own compiler can make of up to one texture, planned
+  # and drawn. The program does larger sets too; docs/materials.md has the figures.
+  set(XD_CENSUS_DIR ${PROJECT_BINARY_DIR}/game-materials)
+  set(XD_CENSUS_TEST ${PROJECT_SOURCE_DIR}/tests/materials/texp_census)
+  add_custom_command(OUTPUT ${XD_CENSUS_DIR}/libgamemat.a
+    COMMAND ${CMAKE_COMMAND} -E env "XD_DECOMP=${XD_DECOMP}" sh ${XD_CENSUS_TEST}/build_game_objs.sh ${XD_CENSUS_DIR}
+    DEPENDS ${XD_CENSUS_TEST}/build_game_objs.sh ${XD_CENSUS_TEST}/drive.c ${XD_CENSUS_TEST}/drive.h
+            ${XD_CENSUS_TEST}/prelude.h ${XD_CENSUS_TEST}/stubs.py ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/mat_gx.h
+    COMMENT "Building the game's material source from ${XD_DECOMP}" VERBATIM)
+  add_custom_target(game_materials DEPENDS ${XD_CENSUS_DIR}/libgamemat.a)
+  add_executable(material_census ${XD_CENSUS_TEST}/census.cpp)
+  add_dependencies(material_census game_materials)
+  target_include_directories(material_census PRIVATE tests/materials)
+  target_link_libraries(material_census PRIVATE xd_port ${XD_CENSUS_DIR}/libgamemat.a Threads::Threads)
+  add_test(NAME material_census_game_source COMMAND material_census plain 4 40)
 
   add_test(NAME math_header_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
     ${PROJECT_BINARY_DIR}/math-header-game ${XD_DECOMP})

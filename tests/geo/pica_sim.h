@@ -21,6 +21,7 @@ struct Draw {
   int vx, vy, vw, vh, sx0, sy0, sx1, sy1;
   bool scissorOn;
   GPU_CULLMODE cull;
+  bool wBuffer;
   float depthScale, depthOffset;
 };
 
@@ -31,6 +32,8 @@ extern int maxExecuted;           // most instructions one vertex took
 extern long linearBytes;          // linearAlloc minus linearFree
 extern std::vector<std::string> problems;  // broken hardware rules
 
+// What the depth buffer gets at a point with the given clip z / w and w.
+double storedDepth(const Draw& d, double zOverW, double w);
 bool loadShader(const char* path);
 void resetLinearLimit(long limit);
 

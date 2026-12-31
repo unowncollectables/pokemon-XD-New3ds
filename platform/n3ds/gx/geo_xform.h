@@ -10,6 +10,7 @@
 #pragma once
 #include <cstdint>
 
+#include "depth_map.h"
 #include "geo_mesh.h"
 #include "geo_state.h"
 
@@ -56,13 +57,35 @@ IntRect scissorRect(const BpState& bp, const ScreenTarget& t);
 // mirrors the picture (a turn is not a mirror), so the state alone decides.
 Cull cullMode(const BpState& bp);
 
-// Depth. The PICA200 gives depth = scale * z/w + offset. With `reversed` near is
-// 1 and far is 0, which is how citro3d sets things up by default; comparisons
-// must then be turned round (reverseDepthFunc) and the buffer cleared to 0.
-struct DepthRange { float scale = -1, offset = 0; };
-DepthRange depthRange(const XfState& xf, bool reversed);
-// GX compare function (0 never, 1 less, 2 equal, 3 lequal, 4 greater, 5 nequal, 6 gequal, 7 always).
-constexpr uint8_t reverseDepthFunc(uint8_t f) { return f == 1 ? 4 : f == 4 ? 1 : f == 3 ? 6 : f == 6 ? 3 : f; }
+// The scissor as the game set it, in EFB pixels; x1 and y1 are one past the end.
+struct EfbRect { float x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
+EfbRect efbScissor(const BpState& bp);
+
+// Picks each draw's place in the depth buffer (depth_map.h has the rule) and
+// remembers what has been drawn there since it was last cleared.
+class DepthScene {
+ public:
+  // `viewZ(lo, hi)` is asked for the draw's lowest and highest view-space z, only
+  // when it matters. Sets `mixed` when the order against depths already in the
+  // buffer may differ from the GameCube's.
+  template <class F>
+  xdgx::DepthMap pick(const GpuState& st, F&& viewZ, bool& mixed) {
+    float lo = 0, hi = 0;
+    if (wantsViewZ(st)) viewZ(lo, hi);
+    return choose(st, lo, hi, mixed);
+  }
+  // An EFB copy was asked for. Copies that also clear everything drawn so far start a new scene.
+  void copied(const BpState& bp);
+  // The depth buffer was cleared some other way, or another one is drawn into.
+  void forget() { *this = DepthScene(); }
+
+ private:
+  bool wantsViewZ(const GpuState& st) const;
+  xdgx::DepthMap choose(const GpuState& st, float lo, float hi, bool& mixed);
+  bool perspective_ = false, flat_ = false;  // what has written depth so far
+  float p4_ = 0, p5_ = 0;                    // the last perspective that did
+  EfbRect drawn_;
+};
 
 // The transform unit in software. Used for coordinates the shader can't make,
 // for lines and points, and as the yardstick of the tests.

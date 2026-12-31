@@ -48,6 +48,7 @@ enum Note : uint32_t {
   kNoteWidened = 1 << 6,           // line or point widened to the least visible size
   kNoteNoTexSource = 1 << 7,       // coordinate made from an attribute the vertices lack
   kNoteNoNormal = 1 << 8,          // lighting is on but the vertices have no normal
+  kNoteDepthMixed = 1 << 9,        // compared with depths made by another kind of projection: the order may differ
 };
 
 struct DrawBatch {
@@ -65,7 +66,7 @@ struct DrawBatch {
   float proj[4][4];          // view space to image clip space, screen turn and viewport included
   IntRect viewport, scissor;
   Cull cull = Cull::None;
-  DepthRange depth;
+  xdgx::DepthMap depth;      // the fog table of this draw is built from this too
 
   TexUnit tex[kTexUnits];
   std::vector<float> cpuTex[kTexUnits];  // 3 floats per vertex of `sub`
@@ -75,7 +76,6 @@ struct DrawBatch {
 
 struct BatchConfig {
   ScreenTarget target;
-  bool reversedDepth = true;
   // Lines and points thinner than this many target pixels are widened to it.
   // At 320x240 the GameCube's one-pixel line is half a pixel and would flicker
   // or vanish. 0 keeps the true size.
@@ -85,6 +85,7 @@ struct BatchConfig {
 class BatchBuilder {
  public:
   BatchConfig config;
+  DepthScene depth;
 
   // Builds the batch for one run of a mesh under the current state. Returns null when
   // nothing would be visible (culled, empty viewport or scissor). The batch

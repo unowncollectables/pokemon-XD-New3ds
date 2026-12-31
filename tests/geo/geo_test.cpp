@@ -160,8 +160,9 @@ static Worst fuzz(uint32_t seed, int rounds, int slots, bool strict) {
         const double ex = std::fabs(g[0] - s[0]) * t.dstW / t.srcW, ey = std::fabs(g[1] - s[1]) * t.dstH / t.srcH;
         const double lim = strict ? 0.02 : 0.25;
         if (std::fabs(s[0]) < 2000 && std::fabs(s[1]) < 2000) { w.px = std::max(w.px, std::max(ex, ey)); CHECK(ex < lim && ey < lim, "round %d vertex %zu: off by %g, %g px", round, k, ex, ey); }
-        w.z = std::max(w.z, std::fabs(g[2] - s[2]));
-        CHECK(std::fabs(g[2] - s[2]) < (strict ? 1e-5 : 2e-4), "round %d: depth %g wanted %g", round, g[2], s[2]);
+        const double wantZ = x.ortho ? s[2] : x.linear(c[3]);
+        w.z = std::max(w.z, std::fabs(g[2] - wantZ));
+        CHECK(std::fabs(g[2] - wantZ) < (strict ? 1e-5 : 2e-4), "round %d: depth %g wanted %g", round, g[2], wantZ);
         for (int q = 0; q < 4; q++) {
           const double cw = f.fetchClr[0] ? v.clr[0][q] / 255.0 : 1.0;
           w.clr = std::max(w.clr, std::fabs(o.clr[q] - cw));
@@ -240,10 +241,10 @@ static void testScreen() {
   rd.feed(c.b.data(), c.b.size());
   sc = scissorRect(st.bp, t);
   CHECK(sc.x == 210 && sc.w == 30 && sc.y == 310 && sc.h == 50, "corner scissor %d %d %d %d", sc.x, sc.y, sc.w, sc.h);
-  DepthRange d = depthRange(st.xf, true);
-  CHECK(d.scale == -1 && d.offset == 0, "reversed depth is citro3d's default, got %g %g", d.scale, d.offset);
-  d = depthRange(st.xf, false);
-  CHECK(d.scale == 1 && d.offset == 1, "plain depth");
+  DepthScene scene;
+  bool mixed = false;
+  const xdgx::DepthMap d = scene.pick(st, [](float&, float&) {}, mixed);
+  CHECK(d.wBuffer && d.scale == 0 && std::fabs(d.offset - 0.01f) < 1e-7 && !mixed, "depth is distance over far, got %g %g", d.scale, d.offset);
 }
 
 // A closed box seen from outside: with back faces dropped exactly the sides that

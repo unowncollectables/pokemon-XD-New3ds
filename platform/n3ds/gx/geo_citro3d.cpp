@@ -218,7 +218,7 @@ bool GeoCitro3d::draw(const DrawBatch& b) {
   C3D_SetViewport(b.viewport.x, b.viewport.y, b.viewport.w, b.viewport.h);
   C3D_SetScissor(GPU_SCISSOR_NORMAL, b.scissor.x, b.scissor.y, b.scissor.x + b.scissor.w, b.scissor.y + b.scissor.h);
   C3D_CullFace(b.cull == Cull::FrontCcw ? GPU_CULL_FRONT_CCW : b.cull == Cull::BackCcw ? GPU_CULL_BACK_CCW : GPU_CULL_NONE);
-  C3D_DepthMap(true, b.depth.scale, b.depth.offset);
+  C3D_DepthMap(!b.depth.wBuffer, b.depth.scale, b.depth.offset);
   C3D_DrawElements(GPU_TRIANGLES, int(b.sub.indexCount), C3D_UNSIGNED_SHORT, indices);
   return true;
 }

@@ -44,9 +44,17 @@ and points.
   viewport and the 640x480 to 320x240 scale (or 400x240 stretched) all go into
   the projection matrix, so nothing is turned afterwards. Drawing into a texture
   uses the same code without the turn.
-- **Depth.** Both machines clip z to -w..0, so z goes through as it is. Depth is
-  reversed, as citro3d sets it up: clear to 0 and pass every depth comparison
-  through `reverseDepthFunc`.
+- **Depth.** Both machines clip z to -w..0, so z goes through as it is. What is
+  stored follows the port's one rule (`depth_map.h`): near 0, far 1, buffer
+  cleared to 1, compare functions as the game sets them. Perspective scenes store
+  distance / far through the PICA200's w-buffer, because fog needs it
+  ([materials.md](materials.md)). An orthographic draw keeps the GameCube's depth
+  when the buffer is its own. Over a perspective scene it is moved to the scene's
+  scale: exact for a flat sprite, right at both ends for a sloped one.
+  `DepthScene` keeps track of what is in the buffer, and starts over when an EFB
+  copy clears it. `kNoteDepthMixed` marks the draws whose order can't be promised:
+  sloped 2D over a scene, a scene over 2D, two lenses with different near or far
+  planes, or a viewport with a partial depth range.
 - **Culling.** Clockwise is the front on the GameCube. The SDK's own solids,
   drawn with back faces culled, show their outsides under this rule.
 - **Numbers.** s8, u8, s16 and float stay as they are in memory, with a scale in
@@ -126,7 +134,8 @@ Both run with memory and undefined-behaviour checking on.
 - The offset of emboss bump mapping (`kNoteEmboss`): the coordinate comes
   through unshifted.
 - The second vertex colour channel (`kNoteColor1`): the PICA200 has one.
-- Lighting. The shader has a marked place for it.
+- Lighting. The shader has a marked place for it, and `mat_light.pica` is the block
+  that goes there. The two are not joined in a program yet.
 - Texture coordinates made from binormals (`kNoteBinormalSource`): that unit is
   switched off. No use of this was found in the game's source.
 
@@ -134,7 +143,7 @@ Both run with memory and undefined-behaviour checking on.
 
 - `geo.v.pica` has never been assembled. The tests read it with their own
   small interpreter, which could share a wrong idea about picasso's syntax.
-- `geo_citro3d.cpp` has only been compiled against `tests/geo/mock/` and
+- `geo_citro3d.cpp` has only been compiled against `tests/mock3ds/` and
   type-checked against the public libctru and citro3d headers.
 - Nothing has been drawn on a 3DS or in Azahar, and nothing has been timed.
 - No real model has been read. The formats, bone counts and number of texture

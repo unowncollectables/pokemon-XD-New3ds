@@ -61,6 +61,19 @@ bool settleQ(TexUnit& t) {
   return false;
 }
 
+// Lowest and highest view-space z of a draw.
+void viewRange(const GpuState& st, const Mesh& m, const SubMesh& s, float& lo, float& hi) {
+  CpuVertex v;
+  for (uint32_t i = 0; i < s.vertexCount; i++) {
+    readVertex(m, s, i, v);
+    float eye[3];
+    eyePosition(st.xf, resolveRow(s.posRow[v.slot], st.xf.posRow()), v.pos, eye);
+    if (i == 0) lo = hi = eye[2];
+    lo = std::fmin(lo, eye[2]);
+    hi = std::fmax(hi, eye[2]);
+  }
+}
+
 }  // namespace
 
 bool BatchBuilder::screen(const GpuState& st) {
@@ -69,7 +82,6 @@ bool BatchBuilder::screen(const GpuState& st) {
   b_.viewport = map_.viewport;
   b_.scissor = scissorRect(st.bp, config.target);
   if (b_.scissor.empty()) return false;
-  b_.depth = depthRange(st.xf, config.reversedDepth);
   float p[4][4], s[4][4];
   projectionMatrix(st.xf, p);
   screenMatrix(map_, s);
@@ -83,6 +95,9 @@ const DrawBatch* BatchBuilder::build(const GpuState& st, const Mesh& mesh, const
   for (int i = 0; i < kTexUnits; i++) { b_.tex[i] = TexUnit(); b_.cpuTex[i].clear(); }
   if (!mesh.pos.on || !sub.indexCount) return nullptr;
   if (!screen(st)) return nullptr;
+  bool mixed = false;
+  b_.depth = depth.pick(st, [&](float& lo, float& hi) { viewRange(st, mesh, sub, lo, hi); }, mixed);
+  if (mixed) b_.notes |= kNoteDepthMixed;
   if (mesh.missingArray) b_.notes |= kNoteMissingArray;
   b_.lit = lightingOn(st.xf);
   if (sub.topo == Topology::Triangles) {

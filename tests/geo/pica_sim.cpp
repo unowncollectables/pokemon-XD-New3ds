@@ -190,6 +190,11 @@ void loadVertex(uint32_t index, Regs& r) {
 
 void resetLinearLimit(long l) { linearLimit = l < 0 ? std::numeric_limits<long>::max() : l; }
 
+double storedDepth(const Draw& d, double zOverW, double w) {
+  const double v = zOverW * double(d.depthScale) + double(d.depthOffset);
+  return d.wBuffer ? v * w : v;
+}
+
 bool loadShader(const char* path) {
   std::ifstream f(path);
   if (!f) return false;
@@ -351,7 +356,7 @@ void C3D_SetScissor(GPU_SCISSORMODE m, u32 l, u32 t, u32 r, u32 b) {
   pendingState.sx0 = int(l); pendingState.sy0 = int(t); pendingState.sx1 = int(r); pendingState.sy1 = int(b);
 }
 void C3D_CullFace(GPU_CULLMODE c) { pendingState.cull = c; }
-void C3D_DepthMap(bool z, float s, float o) { if (!z) problem("w-buffer not expected"); pendingState.depthScale = f24(s); pendingState.depthOffset = f24(o); }
+void C3D_DepthMap(bool z, float s, float o) { pendingState.wBuffer = !z; pendingState.depthScale = f24(s); pendingState.depthOffset = f24(o); }
 
 void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices) {
   if (type != C3D_UNSIGNED_SHORT) problem("index type");

@@ -1,0 +1,58 @@
+// Test stand-in for the parts of citro3d that the port calls, so that its 3DS
+// side can be compiled and run on a PC. Our own reading of the library: it
+// proves nothing about the real one. Each test supplies the functions it uses:
+// tests/geo/pica_sim.cpp hands draws to a simulated PICA200, and
+// tests/materials/mock_state.cpp remembers the pixel state.
+#pragma once
+#include "3ds.h"
+
+// ---- Vertex side
+union C3D_FVec { struct { float w, z, y, x; }; float c[4]; };
+struct C3D_AttrInfo { int count; struct { int reg; bool fixed; GPU_FORMATS fmt; int comps; } a[12]; };
+struct C3D_BufInfo { int count; struct { const u8* data; int stride, attribs; u64 perm; } b[12]; };
+
+C3D_AttrInfo* C3D_GetAttrInfo();
+C3D_BufInfo* C3D_GetBufInfo();
+void AttrInfo_Init(C3D_AttrInfo*);
+int AttrInfo_AddLoader(C3D_AttrInfo*, int reg, GPU_FORMATS f, int comps);
+int AttrInfo_AddFixed(C3D_AttrInfo*, int reg);
+void C3D_FixedAttribSet(int id, float x, float y, float z, float w);
+void BufInfo_Init(C3D_BufInfo*);
+int BufInfo_Add(C3D_BufInfo*, const void* data, ptrdiff_t stride, int attribs, u64 perm);
+
+C3D_FVec* C3D_FVUnifWritePtr(GPU_SHADER_TYPE, int loc, int n);
+void C3D_FVUnifSet(GPU_SHADER_TYPE, int loc, float x, float y, float z, float w);
+void C3D_IVUnifSet(GPU_SHADER_TYPE, int loc, int x, int y, int z, int w);
+void C3D_BoolUnifSet(GPU_SHADER_TYPE, int loc, bool v);
+void C3D_BindProgram(shaderProgram_s*);
+void C3D_SetViewport(u32 x, u32 y, u32 w, u32 h);
+void C3D_SetScissor(GPU_SCISSORMODE, u32 left, u32 top, u32 right, u32 bottom);
+void C3D_CullFace(GPU_CULLMODE);
+void C3D_DepthMap(bool zbuf, float scale, float offset);
+enum { C3D_UNSIGNED_BYTE = 0, C3D_UNSIGNED_SHORT = 1 };
+void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices);
+
+// ---- Pixel side
+enum C3D_TexEnvMode { C3D_RGB = 1, C3D_Alpha = 2, C3D_Both = 3 };
+struct C3D_TexEnv { u32 src[2][3], op[2][3], func[2], scale[2], color; };
+struct C3D_FogLut { u32 data[128]; };
+
+C3D_TexEnv* C3D_GetTexEnv(int i);
+void C3D_TexEnvInit(C3D_TexEnv*);
+void C3D_TexEnvSrc(C3D_TexEnv*, C3D_TexEnvMode, GPU_TEVSRC, GPU_TEVSRC, GPU_TEVSRC);
+void C3D_TexEnvOpRgb(C3D_TexEnv*, GPU_TEVOP_RGB, GPU_TEVOP_RGB, GPU_TEVOP_RGB);
+void C3D_TexEnvOpAlpha(C3D_TexEnv*, GPU_TEVOP_A, GPU_TEVOP_A, GPU_TEVOP_A);
+void C3D_TexEnvFunc(C3D_TexEnv*, C3D_TexEnvMode, GPU_COMBINEFUNC);
+void C3D_TexEnvScale(C3D_TexEnv*, C3D_TexEnvMode, GPU_TEVSCALE);
+void C3D_TexEnvColor(C3D_TexEnv*, u32);
+void C3D_TexEnvBufUpdate(C3D_TexEnvMode, int);
+void C3D_TexEnvBufColor(u32);
+void C3D_ColorLogicOp(GPU_LOGICOP);
+void C3D_AlphaBlend(GPU_BLENDEQUATION, GPU_BLENDEQUATION, GPU_BLENDFACTOR, GPU_BLENDFACTOR, GPU_BLENDFACTOR, GPU_BLENDFACTOR);
+void C3D_AlphaTest(bool, GPU_TESTFUNC, int);
+void C3D_DepthTest(bool, GPU_TESTFUNC, GPU_WRITEMASK);
+void C3D_StencilTest(bool, GPU_TESTFUNC, int, int, int);
+void C3D_StencilOp(GPU_STENCILOP, GPU_STENCILOP, GPU_STENCILOP);
+void C3D_FogGasMode(GPU_FOGMODE, GPU_GASMODE, bool);
+void C3D_FogColor(u32);
+void C3D_FogLutBind(C3D_FogLut*);

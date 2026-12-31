@@ -18,6 +18,7 @@ don't open issues asking for game files, and don't attach any.
 | --- | --- | --- |
 | `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
+| `platform/n3ds/gx/` | [Materials](docs/materials.md): color mixing, lighting, blending, fog and heat haze as 3DS settings | Tested on a PC. Heat haze is approximate, and highlights per pixel have no shader yet. Not built for the 3DS yet |
 | `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player and 3DS output | Tested on a PC, never heard on a 3DS. Not joined to the game's sound library yet, and has no reverb |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
@@ -41,7 +42,7 @@ tools/test.sh
 
 That builds everything and runs every test together. It doesn't make a 3DS
 program yet. With `XD_DECOMP` set to a checkout of the public decompilation,
-kept outside this folder, it also runs the game's own drawing and math source
+kept outside this folder, it also runs the game's own drawing, material and math source
 through the port's code.
 
 ## Rules for this repository

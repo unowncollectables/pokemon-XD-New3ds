@@ -48,13 +48,13 @@ struct Rig {
 };
 
 // Image pixel of the simulated GPU, turned back to screen pixels and then to EFB pixels.
-static void toEfb(const sim::Draw& d, const sim::Out& o, const ScreenTarget& t, double out[3]) {
+[[maybe_unused]] static void toEfb(const sim::Draw& d, const sim::Out& o, const ScreenTarget& t, double out[3]) {
   const double w = o.pos[3];
   const double ix = d.vx + (o.pos[0] / w + 1) * d.vw / 2.0, iy = d.vy + (o.pos[1] / w + 1) * d.vh / 2.0;
   const double sx = t.turned ? t.width - iy : ix, sy = t.turned ? t.height - ix : t.height - iy;
   out[0] = (sx - t.dstX) * t.srcW / t.dstW + t.srcX;
   out[1] = (sy - t.dstY) * t.srcH / t.dstH + t.srcY;
-  out[2] = 1.0 - (d.depthScale * (o.pos[2] / w) + d.depthOffset);  // reversed depth
+  out[2] = sim::storedDepth(d, o.pos[2] / w, w);
 }
 
 // Whether triangle `t` of a draw survives the culling the draw asks for.

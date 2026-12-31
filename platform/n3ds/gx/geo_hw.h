@@ -66,10 +66,12 @@ enum XfReg : uint8_t {
   kXfViewport = 0x1A, kXfProjection = 0x20, kXfNumTexGens = 0x3F, kXfTexGen0 = 0x40, kXfPostTex0 = 0x50,
 };
 
-// Pixel-side registers that decide geometry: culling, scissor, line and point size.
+// Pixel-side registers that decide geometry: culling, scissor, line and point
+// size, and which depths meet in the buffer.
 enum BpReg : uint8_t {
   kBpGenMode = 0x00, kBpScissorTL = 0x20, kBpScissorBR = 0x21, kBpLinePoint = 0x22,
-  kBpCoordSize0 = 0x30, kBpScissorOffset = 0x59, kBpMask = 0xFE,
+  kBpCoordSize0 = 0x30, kBpZMode = 0x40, kBpCopySource = 0x49, kBpCopySize = 0x4A, kBpCopy = 0x52,
+  kBpScissorOffset = 0x59, kBpMask = 0xFE,
 };
 
 // The rasteriser adds this to screen coordinates.

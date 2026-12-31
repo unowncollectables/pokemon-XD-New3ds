@@ -217,6 +217,16 @@ struct Xform {
     else { c[0] = p[0] * e[0] + p[1] * e[2]; c[1] = p[2] * e[1] + p[3] * e[2]; c[3] = -e[2]; }
     c[2] = p[4] * e[2] + p[5];
   }
+  // GX depth of a distance ahead in perspective, 0 near .. 1 far, and the port's
+  // stored depth for it: a share of the far distance, straight between the ends
+  // when the viewport asks for less than the full range.
+  double gxDepth(double d) const { return zf + (zf - zn) * (-p[4] + p[5] / d); }
+  double linear(double d) const {
+    const double nearD = p[5] / (p[4] - 1), farD = p[5] / p[4];
+    auto share = [&](double g) { return p[4] / (g - 1 + p[4]); };
+    const double a = share(zn), b = share(zf);
+    return a + (b - a) * (d - nearD) / (farD - nearD);
+  }
   // EFB pixel and depth (0 near .. 1 far).
   void screen(const double* c, double* s) const {
     s[0] = vx + vw / 2 + vw / 2 * c[0] / c[3];

@@ -58,7 +58,10 @@ void GeometryFrontEnd::onBeforeStateChange() {
   else if (pendingEntry_) { pendingEntry_.reset(); stats.listImpure++; }
 }
 
-void GeometryFrontEnd::onBp(uint8_t reg, uint32_t v) { out_.onBp(reg, v); }
+void GeometryFrontEnd::onBp(uint8_t reg, uint32_t v) {
+  if (reg == kBpCopy) batches.depth.copied(state.bp);
+  out_.onBp(reg, v);
+}
 
 void GeometryFrontEnd::onDraw(const RawDraw& d) {
   stats.draws++;

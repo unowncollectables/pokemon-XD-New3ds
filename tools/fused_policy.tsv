@@ -1,0 +1,51 @@
+# file (under src/)	mode	uses	why the result matters	reason
+# mode: exact = console's rounding; fast = a*b+c; same = plain double, proved identical (tests); same+exact, same+fast = both kinds in one file
+game/pxdvs/GSAPI/GScolsys/GScolsys2.cpp	exact	2	collision	which side of a wall or floor a point is on
+game/pxdvs/GSAPI/GScolsys/GScolsys2Walk.cpp	exact	3	collision	walk height and polygon edges; decides where a character stands
+game/pxdvs/GSAPI/GScolsys/GScolsys2Human.cpp	exact	1	collision	distance between characters that push each other
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	exact	7	collision	line against plane and nearest point, used by walls, sight lines and scripts
+game/pxdvs/app/people/people.cpp	exact	25	movement, random numbers	adds steps to saved positions; timers decide when the next random number is drawn
+game/pxdvs/app/hero/heroMove.cpp	exact	3	movement	walking speed from the stick
+game/pxdvs/app/floor/floorFieldCamera.cpp	same+exact	21	movement	the camera's turn is added to the stick direction, so it steers the player
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	exact	20	movement	rotates points for the is-the-player-inside-this-area test
+game/pxdvs/app/fight/fightTrainerAi.cpp	same	2	battle AI	score of a move pair; the product is exact, so nothing can change
+game/maximum/GSAPI/particle/generator.cpp	exact	19	random numbers	how many particles start each frame, and each one draws from the random numbers battles use
+game/pxdvs/GSAPI/GSparticle/peBank.cpp	exact	1	random numbers	particle limit, same shared random numbers
+game/menuNameEntry.cpp	exact	4	random numbers	life of the background balls, same shared random numbers; tiny cost
+game/maximum/GSAPI/baselib/fobj.cpp	exact	1	animation read by game code	key frames; elevator, camera and script code read joint positions
+game/maximum/GSAPI/baselib/spline.cpp	same+exact	44	animation read by game code	key-frame curves and paths, as above
+game/maximum/GSAPI/baselib/quatlib.cpp	exact	4	animation read by game code	joint rotation for attached models and bounds
+game/maximum/GSAPI/baselib/mtx_base.cpp	exact	16	drawing	skin blending; the exact kernel in xd_kernels.c is estimated faster than the game's loop in fast mode
+game/pxdvs/GSAPI/GSmsg/GSmsg.cpp	exact	2	text layout	width is cut to a whole pixel; tiny cost
+game/pxdvs/app/msgctrl/msgctrl.cpp	exact	1	text layout	line position; tiny cost
+game/maximum/GSAPI/baselib/cobj.cpp	same	3	drawing	square root only
+game/maximum/GSAPI/baselib/bytecode.cpp	same	3	animation expressions	square root only
+game/pxdvs/GSAPI/GSparticle/peModel.cpp	same	3	drawing	square root only
+game/pxdvs/app/camera/camera.cpp	same	3	camera	square root only
+game/pxdvs/app/battleGrid/battleCamera.cpp	same+fast	16	drawing	battle camera; it draws a fixed number of random numbers whatever the values are
+game/maximum/GSAPI/particle/psdisp.cpp	fast	90	drawing	particle corners; most uses of any file and run for every particle
+game/maximum/GSAPI/particle/psinterpret.cpp	fast	21	drawing	particle velocity
+game/maximum/GSAPI/baselib/fog.cpp	fast	1	drawing	fog centre
+game/pxdvs/GSAPI/GSmodel/blend.cpp	fast	12	drawing	blend between two animations
+game/pxdvs/GSAPI/GSmath/GSlerp.cpp	fast	1	drawing	world map and battle camera zoom
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	fast	11	drawing	where and how a particle starts; not how many
+game/pxdvs/GSAPI/GSparticle/peParticleStrip.cpp	fast	2	drawing	strip length
+game/pxdvs/GSAPI/GSparticle/peDistortion.cpp	fast	1	drawing	spin speed
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	fast	7	drawing	shape colours and texture motion
+game/pxdvs/app/wazaSequence/leaffx.cpp	fast	8	drawing	leaf paths; the leaf timer itself is not fused
+game/pxdvs/app/fade/fade_effect.cpp	fast	21	drawing	screen transitions
+game/pxdvs/app/fade/fade_fluid.cpp	fast	4	drawing	screen ripple, run for every grid point
+game/pxdvs/app/effects/blur.cpp	fast	2	drawing	blur strength
+game/pxdvs/app/light/lightEditor.cpp	fast	12	drawing	light editor display
+game/pxdvs/app/flashmenu/flashcalc.cpp	fast	11	drawing	menu vector graphics
+game/pxdvs/app/menu/menuOffScreen.cpp	fast	1	drawing	menu slide
+game/pxdvs/app/menu/winSprite.cpp	fast	14	drawing	menu sprites
+game/menuOrreColosseum.cpp	fast	1	drawing	cursor blink
+game/menuPda.cpp	fast	8	drawing	menu layout
+game/menuPocket.cpp	fast	1	drawing	cursor fade
+game/menuPocketTool.cpp	fast	4	drawing	menu layout
+game/menuPokemon.cpp	fast	1	drawing	cursor blink
+game/menuReliveHall.cpp	fast	10	drawing	hall lights and dancers
+game/menuSub.cpp	fast	5	drawing	cursor motion
+game/menuTitle.cpp	fast	1	drawing	cursor blink
+game/menuWorldMapMX.cpp	fast	2	drawing	map cursor and camera

@@ -1,0 +1,365 @@
+# Every fused multiply-add line in the decompilation (checkout 62d2f304, Dec 26 2026).
+# precision: resolved by compiling the file for ARM and reading which overload each use picked
+file	line	function	uses	precision	mode	why it matters
+game/menuNameEntry.cpp	698	generateBall	1	single	exact	random numbers
+game/menuNameEntry.cpp	702	generateBall	1	single	exact	random numbers
+game/menuNameEntry.cpp	728	menuNameEntryBackDrawBall	1	single	exact	random numbers
+game/menuNameEntry.cpp	729	menuNameEntryBackDrawBall	1	single	exact	random numbers
+game/menuPda.cpp	686	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	687	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	690	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	691	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	692	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	697	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	698	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuPda.cpp	702	_SelectCursorCalcPositon	1	single	fast	drawing
+game/menuReliveHall.cpp	971	rate01ToAlphaFrom50	1	single	fast	drawing
+game/menuReliveHall.cpp	2627	_antZokuseiDraw	1	single	fast	drawing
+game/menuReliveHall.cpp	2628	_antZokuseiDraw	1	single	fast	drawing
+game/menuReliveHall.cpp	2772	starTimeFromBorn	1	single	fast	drawing
+game/menuReliveHall.cpp	2773	starTimeFromBorn	1	single	fast	drawing
+game/menuReliveHall.cpp	2802	drawDancerStarLight	1	single	fast	drawing
+game/menuReliveHall.cpp	2805	drawDancerStarLight	2	single	fast	drawing
+game/menuReliveHall.cpp	2920	_circleDirToPosition	1	single	fast	drawing
+game/menuReliveHall.cpp	2921	_circleDirToPosition	1	single	fast	drawing
+game/menuOrreColosseum.cpp	315	Ctrl	1	single	fast	drawing
+game/menuPokemon.cpp	841	menuPokemonCtrl	1	single	fast	drawing
+game/menuPocket.cpp	861	menuPocket2DrawExchangeCursor	1	single	fast	drawing
+game/menuSub.cpp	484	menuSubCursorAnimeMain	1	single	fast	drawing
+game/menuSub.cpp	487	menuSubCursorAnimeMain	1	single	fast	drawing
+game/menuSub.cpp	488	menuSubCursorAnimeMain	1	single	fast	drawing
+game/menuSub.cpp	489	menuSubCursorAnimeMain	1	single	fast	drawing
+game/menuSub.cpp	490	menuSubCursorAnimeMain	1	single	fast	drawing
+game/menuTitle.cpp	321	menuTitleCursorAnimeMain	1	single	fast	drawing
+game/maximum/GSAPI/baselib/fog.cpp	73	HSD_FogSet	1	single	fast	drawing
+game/menuPocketTool.cpp	482	dirRefreshPI	1	single	fast	drawing
+game/menuPocketTool.cpp	490	dirRefresh2PI	1	single	fast	drawing
+game/menuPocketTool.cpp	770	menuPtSpriteDrawAndRollScale	1	single	fast	drawing
+game/menuPocketTool.cpp	772	menuPtSpriteDrawAndRollScale	1	single	fast	drawing
+game/maximum/GSAPI/baselib/bytecode.cpp	55	byteCodeSqrt	1	double	same	animation expressions
+game/maximum/GSAPI/baselib/bytecode.cpp	56	byteCodeSqrt	1	double	same	animation expressions
+game/maximum/GSAPI/baselib/bytecode.cpp	57	byteCodeSqrt	1	double	same	animation expressions
+game/maximum/GSAPI/baselib/fobj.cpp	333	FObjUpdateAnim	1	single	exact	animation read by game code
+game/menuWorldMapMX.cpp	549	ControlCursor	1	single	fast	drawing
+game/menuWorldMapMX.cpp	827	ControlCamera	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1028	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1033	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1038	psDispSubAppSRT	5	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1039	psDispSubAppSRT	5	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1064	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1065	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1067	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1068	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1092	psDispSubAppSRT	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1093	psDispSubAppSRT	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1094	psDispSubAppSRT	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1096	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1097	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1098	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1099	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1100	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1101	psDispSubAppSRT	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1366	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1371	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1376	psDispSub	5	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1377	psDispSub	5	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1390	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1391	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1393	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1394	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1418	psDispSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1419	psDispSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1420	psDispSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1422	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1423	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1424	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1425	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1426	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1427	psDispSub	2	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1530	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1531	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1532	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1533	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1534	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1535	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1536	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1537	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1539	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1540	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1541	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1542	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1543	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1544	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1545	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/particle/psdisp.cpp	1546	_psDispParticlesSub	1	single	fast	drawing
+game/maximum/GSAPI/baselib/spline.cpp	57	sqrtf	1	double	same	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	58	sqrtf	1	double	same	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	59	sqrtf	1	double	same	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	86	splGetHelmite	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	93	splGetCardinalPoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	94	splGetCardinalPoint	2	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	97	splGetCardinalPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	98	splGetCardinalPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	99	splGetCardinalPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	108	splGetBSplinePoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	109	splGetBSplinePoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	112	splGetBSplinePoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	113	splGetBSplinePoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	114	splGetBSplinePoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	126	splGetBezierPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	127	splGetBezierPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	128	splGetBezierPoint	3	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	145	splGetSplinePoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	146	splGetSplinePoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	147	splGetSplinePoint	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/spline.cpp	188	splArcLengthPolynomial	3	single	exact	animation read by game code
+game/pxdvs/GSAPI/GSmodel/blend.cpp	249	_modelIntpScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	250	_modelIntpScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	251	_modelIntpScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	266	_modelIntpTrans	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	267	_modelIntpTrans	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	268	_modelIntpTrans	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	390	modelIntpJObjScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	391	modelIntpJObjScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	392	modelIntpJObjScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	407	modelIntpJObjTrans	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	408	modelIntpJObjTrans	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmodel/blend.cpp	409	modelIntpJObjTrans	1	single	fast	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	447	HSD_MkRotationMtx	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	448	HSD_MkRotationMtx	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	450	HSD_MkRotationMtx	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	451	HSD_MkRotationMtx	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	535	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	536	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	537	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	538	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	540	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	541	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	542	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	543	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	545	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	546	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	547	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/mtx_base.cpp	548	HSD_MtxScaledAdd	1	single	exact	drawing
+game/maximum/GSAPI/baselib/cobj.cpp	203	sqrtf	1	double	same	drawing
+game/maximum/GSAPI/baselib/cobj.cpp	204	sqrtf	1	double	same	drawing
+game/maximum/GSAPI/baselib/cobj.cpp	205	sqrtf	1	double	same	drawing
+game/maximum/GSAPI/baselib/quatlib.cpp	31	EulerToQuat	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/quatlib.cpp	32	EulerToQuat	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/quatlib.cpp	33	EulerToQuat	1	single	exact	animation read by game code
+game/maximum/GSAPI/baselib/quatlib.cpp	34	EulerToQuat	1	single	exact	animation read by game code
+game/maximum/GSAPI/particle/psinterpret.cpp	423	modifyDirGenBase	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	438	modifyDirGenBase	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	439	modifyDirGenBase	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	440	modifyDirGenBase	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	471	modifyDir	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	479	modifyDir	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	485	modifyDir	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	486	modifyDir	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	487	modifyDir	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	508	setVelToJObj	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	533	applyForceJObj	2	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	541	applyForceJObj	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	542	applyForceJObj	1	single	fast	drawing
+game/maximum/GSAPI/particle/psinterpret.cpp	543	applyForceJObj	1	single	fast	drawing
+game/maximum/GSAPI/particle/generator.cpp	451	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	493	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	523	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	533	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	579	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	600	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	611	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	754	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	758	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	771	generateParticle	2	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	772	generateParticle	2	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	773	generateParticle	2	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	839	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	840	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	841	generateParticle	1	single	exact	random numbers
+game/maximum/GSAPI/particle/generator.cpp	885	psExecGenerator	1	single	exact	random numbers
+game/pxdvs/GSAPI/GSparticle/peParticleStrip.cpp	810	Emit	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peParticleStrip.cpp	813	Emit	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peBank.cpp	613	_peBankCalculateMaxParticles	1	single	exact	random numbers
+game/pxdvs/GSAPI/GSparticle/peModel.cpp	48	sqrtf	1	double	same	drawing
+game/pxdvs/GSAPI/GSparticle/peModel.cpp	49	sqrtf	1	double	same	drawing
+game/pxdvs/GSAPI/GSparticle/peModel.cpp	50	sqrtf	1	double	same	drawing
+game/pxdvs/GSAPI/GScolsys/GScolsys2Walk.cpp	85	colEdgeSide	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Walk.cpp	259	getCpPolyVec	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Walk.cpp	260	getCpPolyVec	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Human.cpp	308	checkCollisionHeadToHead	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	21	GScolsys2UtilGetCpPlaneLine	2	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	25	GScolsys2UtilGetCpPlaneLine	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	26	GScolsys2UtilGetCpPlaneLine	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	48	GScolsys2UtilGetCpLinePoint	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	49	GScolsys2UtilGetCpLinePoint	1	single	exact	collision
+game/pxdvs/GSAPI/GScolsys/GScolsys2Util.cpp	74	colEdgeSide	1	single	exact	collision
+game/pxdvs/GSAPI/GSmath/GSlerp.cpp	29	GSlerpGetLinearInterpolationFloat	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	446	GetTextureColorLow	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	479	GetTextureColor	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	500	GetTextureOffset	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	517	GetTextureScale	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	533	InterpolateRadius	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	546	GetShapeShowAngle	1	single	fast	drawing
+game/pxdvs/GSAPI/GSshape/shapeAnim.cpp	589	GetShapeColor	1	single	fast	drawing
+game/pxdvs/app/fade/fade_fluid.cpp	359	fadeFluidEvaluateSecond	1	single	fast	drawing
+game/pxdvs/app/fade/fade_fluid.cpp	360	fadeFluidEvaluateSecond	1	single	fast	drawing
+game/pxdvs/app/fade/fade_fluid.cpp	421	fadeFluidEvaluate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_fluid.cpp	422	fadeFluidEvaluate	1	single	fast	drawing
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	40	GSvecMakeFromQuat	1	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	41	GSvecMakeFromQuat	1	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	42	GSvecMakeFromQuat	1	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	61	GSvecTransformQuat	2	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	62	GSvecTransformQuat	2	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	63	GSvecTransformQuat	2	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	64	GSvecTransformQuat	2	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	66	GSvecTransformQuat	3	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	67	GSvecTransformQuat	3	single	exact	movement
+game/pxdvs/GSAPI/GSmath/GSvec.cpp	68	GSvecTransformQuat	3	single	exact	movement
+game/pxdvs/GSAPI/GSmsg/GSmsg.cpp	3062	GSmsgInitRuby	1	single	exact	text layout
+game/pxdvs/GSAPI/GSmsg/GSmsg.cpp	3075	GSmsgInitRuby	1	single	exact	text layout
+game/pxdvs/app/fade/fade_effect.cpp	553	_fadeEffectFunction_UDLR_Main	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	558	_fadeEffectFunction_UDLR_Main	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	562	_fadeEffectFunction_UDLR_Main	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	2942	_fadeDistortionDoSecond	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	3045	fadeEffectHookFunction_distortion_zoom	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	3048	fadeEffectHookFunction_distortion_zoom	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	3064	fadeEffectHookFunction_distortion_zoom	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	3738	_fadeDistortionStripDoTate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	3904	_fadeDistortionStripDoYoko	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4023	_fadeVirtualHexaDecayInit	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4025	_fadeVirtualHexaDecayInit	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4095	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4099	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4100	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4105	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4106	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4121	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4125	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4126	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4131	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/fade/fade_effect.cpp	4132	_fadeVirtualHexaDecayLineUpdate	1	single	fast	drawing
+game/pxdvs/app/effects/blur.cpp	120	_render	1	single	fast	drawing
+game/pxdvs/app/effects/blur.cpp	132	_render	1	single	fast	drawing
+game/pxdvs/app/msgctrl/msgctrl.cpp	384	msgctrlCR	1	single	exact	text layout
+game/pxdvs/app/floor/floorFieldCamera.cpp	393	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	394	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	395	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	396	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	399	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	400	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	401	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	402	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	418	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	419	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	420	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	421	floorUpdateFieldCamera	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	558	_floorFieldCameraCalculateBlendParams	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	559	_floorFieldCameraCalculateBlendParams	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	560	_floorFieldCameraCalculateBlendParams	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	561	_floorFieldCameraCalculateBlendParams	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	816	GSvec2Rot	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	817	GSvec2Rot	1	single	exact	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	841	sqrtf	1	double	same	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	842	sqrtf	1	double	same	movement
+game/pxdvs/app/floor/floorFieldCamera.cpp	843	sqrtf	1	double	same	movement
+game/pxdvs/app/fight/fightTrainerAi.cpp	2735	fightAi_GetWazaCombValue	1	double	same	battle AI
+game/pxdvs/app/fight/fightTrainerAi.cpp	2737	fightAi_GetWazaCombValue	1	double	same	battle AI
+game/pxdvs/GSAPI/GSparticle/peDistortion.cpp	817	Emit	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1007	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1009	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1038	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1040	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1055	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1057	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1076	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1078	GetPositionParameter	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1493	Start	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1495	Start	1	single	fast	drawing
+game/pxdvs/GSAPI/GSparticle/peEmitter.cpp	1497	Start	1	single	fast	drawing
+game/pxdvs/GSAPI/GScolsys/GScolsys2.cpp	125	GScolsy2UtilGetSidePlanePoint	2	single	exact	collision
+game/pxdvs/app/wazaSequence/leaffx.cpp	368	UpdateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	384	UpdateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	407	UpdateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	436	GenerateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	484	GenerateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	509	GenerateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	510	GenerateLeafData	1	single	fast	drawing
+game/pxdvs/app/wazaSequence/leaffx.cpp	532	GenerateLeafData	1	single	fast	drawing
+game/pxdvs/app/hero/heroMove.cpp	1258	updateLeaderMovement	1	single	exact	movement
+game/pxdvs/app/hero/heroMove.cpp	1293	updateLeaderMovement	1	single	exact	movement
+game/pxdvs/app/hero/heroMove.cpp	1986	_heroMoveSlowStopFactor	1	single	exact	movement
+game/pxdvs/app/menu/menuOffScreen.cpp	90	menuOffScreenDraw	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	778	winSpriteDrawTexture	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	779	winSpriteDrawTexture	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	872	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	873	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	878	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	879	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	884	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	885	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	898	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	899	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	900	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	901	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	914	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/menu/winSprite.cpp	915	_winSeqMoveSub	1	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	557	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	561	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	565	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	569	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	573	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/light/lightEditor.cpp	577	dispLightModel	2	single	fast	drawing
+game/pxdvs/app/camera/camera.cpp	290	_cameraSqrtf	1	double	same	camera
+game/pxdvs/app/camera/camera.cpp	291	_cameraSqrtf	1	double	same	camera
+game/pxdvs/app/camera/camera.cpp	292	_cameraSqrtf	1	double	same	camera
+game/pxdvs/app/battleGrid/battleCamera.cpp	216	Lerp	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	221	RotAdd	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	226	RotSub	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	236	WazaSqrtf	1	double	same	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	237	WazaSqrtf	1	double	same	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	238	WazaSqrtf	1	double	same	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	661	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	665	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	685	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	691	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	709	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	710	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	717	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	721	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	732	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/battleGrid/battleCamera.cpp	736	_battleCameraStartRandom	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	96	flcalcBezier3	2	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	97	flcalcBezier3	2	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	136	flcalcBlend	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	208	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	209	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	210	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	211	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	212	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/flashmenu/flashcalc.cpp	213	flcalcMulMatrixf	1	single	fast	drawing
+game/pxdvs/app/people/people.cpp	1636	peopleOpen	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2426	peopleMoveNeckAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2427	peopleMoveNeckAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2428	peopleMoveNeckAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2435	peopleMoveNeckAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2470	peopleMoveNeckAngleWorld	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2471	peopleMoveNeckAngleWorld	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2472	peopleMoveNeckAngleWorld	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2479	peopleMoveNeckAngleWorld	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2610	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2611	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2617	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2618	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2624	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2625	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2628	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	2629	peopleMoveAlongAngle	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3107	_peopleUpdateBlendAnimation	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3153	_peopleAnimEndCallback	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3497	_peopleMoveTypeRandomWalk	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3498	_peopleMoveTypeRandomWalk	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3522	_peopleMoveTypeRandomWalk	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3544	_peopleMoveTypeRandomRot	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3553	_peopleMoveTypeRandomRot	1	single	exact	movement, random numbers
+game/pxdvs/app/people/people.cpp	3811	peopleStartRotRandom	1	single	exact	movement, random numbers

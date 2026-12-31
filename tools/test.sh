@@ -3,7 +3,7 @@
 # Any failure stops here with a non-zero exit status.
 #
 # XD_DECOMP=/path/to/Pokemon-XD-Decomp adds the tests that run the game's own
-# drawing source. The checkout has to be outside this folder.
+# drawing and math source. The checkout has to be outside this folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 jobs=$(getconf _NPROCESSORS_ONLN)

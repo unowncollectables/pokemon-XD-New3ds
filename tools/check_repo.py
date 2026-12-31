@@ -25,7 +25,7 @@ MAX_ENCODED_RUN = 512
 ALLOWED_SUFFIXES = {
     ".c", ".h", ".cpp", ".hpp", ".inc", ".s", ".pica",
     ".py", ".sh", ".ps1", ".bat", ".cmake", ".mk",
-    ".md", ".txt", ".json", ".csv", ".yml", ".yaml", ".toml",
+    ".md", ".txt", ".json", ".csv", ".tsv", ".yml", ".yaml", ".toml",
 }
 ALLOWED_NAMES = {
     "Makefile", "CMakeLists.txt", ".gitignore", ".gitattributes",
@@ -34,6 +34,9 @@ ALLOWED_NAMES = {
 REFUSED_DIRS = {
     "build", "cmakefiles", "game", "orig", "extracted", "dump", "__pycache__",
 }
+# Our own folders that have to carry a refused name. The game's sources ask for
+# "game/gc_fused.h", and our replacement is found by that name.
+OWN_DIRS = {"platform/n3ds/compat/game"}
 
 # (offset, bytes, what it is). Every binary is refused anyway; this list only
 # makes the message say what was caught.
@@ -97,7 +100,7 @@ def check_blob(path, data):
     problems = []
     p = PurePosixPath(path)
 
-    for part in p.parts[:-1]:
+    for part in () if str(p.parent) in OWN_DIRS else p.parts[:-1]:
         if part.lower() in REFUSED_DIRS or part.lower().startswith("build-"):
             problems.append(f"is inside '{part}/', which holds build output or game files")
             break

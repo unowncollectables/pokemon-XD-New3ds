@@ -26,7 +26,8 @@ class Blobs(unittest.TestCase):
 
     def test_ordinary_source_is_allowed(self):
         for path in ("src/a.c", "src/a.cpp", "docs/a.md", "CMakeLists.txt",
-                     "shaders/a.v.pica", ".gitignore"):
+                     "shaders/a.v.pica", "docs/a.tsv", ".gitignore",
+                     "platform/n3ds/compat/game/a.h"):
             self.assertEqual(check_repo.check_blob(path, b"int x = 1;\n"), [], path)
 
     def test_every_signature_is_caught_under_an_innocent_name(self):
@@ -41,7 +42,8 @@ class Blobs(unittest.TestCase):
             self.refused(path, b"text\n", "not an allowed kind")
 
     def test_refused_places(self):
-        for path in ("build/a.c", "x/Extracted/a.txt", "build-n3ds/a.txt", "orig/a.h"):
+        for path in ("build/a.c", "x/Extracted/a.txt", "build-n3ds/a.txt", "orig/a.h",
+                     "game/a.h", "platform/n3ds/game/a.h", "platform/n3ds/compat/game/orig/a.h"):
             self.refused(path, b"text\n", "build output or game files")
 
     def test_size_limit(self):

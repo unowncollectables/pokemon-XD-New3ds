@@ -18,6 +18,7 @@ don't open issues asking for game files, and don't attach any.
 | --- | --- | --- |
 | `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Not built for the 3DS yet |
 | `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
+| `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
 | `tests/` | Tests that run on a PC with made-up data | Working |
 | `tools/` | The test command and the repository check | Working |
@@ -38,8 +39,8 @@ tools/test.sh
 
 That builds everything and runs every test together. It doesn't make a 3DS
 program yet. With `XD_DECOMP` set to a checkout of the public decompilation,
-kept outside this folder, it also runs the game's own drawing source through the
-port's code.
+kept outside this folder, it also runs the game's own drawing and math source
+through the port's code.
 
 ## Rules for this repository
 

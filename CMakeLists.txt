@@ -14,6 +14,8 @@ add_compile_options(-Wall -Wextra -Werror "$<$<COMPILE_LANGUAGE:CXX>:-Wshadow;-f
 # ---- The port -------------------------------------------------------------
 # Everything that needs no 3DS header, for the PC and the 3DS alike.
 add_library(xd_port STATIC
+  platform/n3ds/compat/xd_fused.c
+  platform/n3ds/compat/xd_kernels.c
   platform/n3ds/gx/geo_batch.cpp
   platform/n3ds/gx/geo_cp.cpp
   platform/n3ds/gx/geo_frontend.cpp
@@ -29,7 +31,10 @@ add_library(xd_port STATIC
   platform/n3ds/gx/tex_pack.cpp
   platform/n3ds/gx/tex_pica.cpp
   platform/n3ds/gx/tex_types.cpp)
-target_include_directories(xd_port PUBLIC platform/n3ds/gx)
+target_include_directories(xd_port PUBLIC platform/n3ds/gx platform/n3ds/compat)
+# Exact math counts on every step being rounded, so the compiler must not join them.
+set_source_files_properties(platform/n3ds/compat/xd_fused.c platform/n3ds/compat/xd_kernels.c
+  PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 
 if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
@@ -107,7 +112,19 @@ add_executable(test_geometry tests/geo/geo_test.cpp)
 target_link_libraries(test_geometry PRIVATE geometry_rig)
 add_test(NAME geometry COMMAND test_geometry ${XD_SHADER})
 
-# The same path fed by the game's own drawing source. That source is not ours
+# Exact and fast math
+add_executable(test_fused tests/math/test_fused.cpp)
+add_executable(test_sqrt tests/math/test_sqrt.c)
+foreach(name test_fused test_sqrt)
+  target_link_libraries(${name} PRIVATE xd_port m)
+  target_compile_options(${name} PRIVATE -ffp-contract=off)
+endforeach()
+add_test(NAME math_fused COMMAND test_fused)
+add_test(NAME math_square_root COMMAND test_sqrt)
+add_test(NAME math_header COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
+  ${PROJECT_BINARY_DIR}/math-header)
+
+# Tests with the game's own source. That source is not ours
 # and is not here: XD_DECOMP names a checkout of the decompilation outside this
 # folder. Altered copies are written to the build folder only.
 set(XD_DECOMP "" CACHE PATH "Checkout of Pokemon-XD-Decomp, for the game-source tests")
@@ -124,4 +141,11 @@ if(XD_DECOMP)
   add_dependencies(test_geometry_game_source game_source)
   target_link_libraries(test_geometry_game_source PRIVATE geometry_rig ${XD_GAME_DIR}/libgame.a)
   add_test(NAME geometry_game_source COMMAND test_geometry_game_source ${XD_SHADER})
+
+  add_test(NAME math_header_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
+    ${PROJECT_BINARY_DIR}/math-header-game ${XD_DECOMP})
+  add_test(NAME math_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/compare_with_game.sh
+    ${XD_DECOMP} ${PROJECT_BINARY_DIR}/math-game)
+  add_test(NAME math_policy COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tools/fused_policy.py check ${XD_DECOMP})
 endif()

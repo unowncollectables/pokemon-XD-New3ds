@@ -77,6 +77,11 @@ add_library(xd_system STATIC
   platform/n3ds/vi/vi.c)
 target_include_directories(xd_system PUBLIC platform/n3ds/include)
 
+# The game's data tables. Apart from the system layer, which calls it, because it
+# needs the game's own table variables; as objects, because each needs the other.
+add_library(xd_tables OBJECT platform/n3ds/tables/xd_tables.c)
+target_link_libraries(xd_tables PUBLIC xd_system)
+
 # Parts that need the game's own source or its sound library's. Neither is ours
 # and neither is here: XD_DECOMP names a checkout of the decompilation outside
 # this folder. It is only read; altered copies are written to the build folder.
@@ -137,7 +142,7 @@ endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   # The tests run with memory and undefined-behavior checking.
   set(XD_CHECKS -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
-  foreach(part xd_port xd_system)
+  foreach(part xd_port xd_system xd_tables)
     target_compile_options(${part} PUBLIC ${XD_CHECKS})
     target_link_options(${part} PUBLIC ${XD_CHECKS})
   endforeach()
@@ -285,6 +290,23 @@ add_test(NAME system_other_processors COMMAND ${XD_SYSTEM_RUN} --others ${PROJEC
 # These count real time, so nothing else runs beside them.
 set_tests_properties(system_real_threads PROPERTIES RUN_SERIAL TRUE)
 
+# Data tables. The made-up module and the variables stand below 4 GB, where the
+# 32-bit addresses inside a table can reach them.
+set(XD_TABLES_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/tables/table_tests.py)
+add_executable(test_tables
+  tests/system/fake_disc.c
+  tests/system/host_virtual.c
+  tests/system/test_main.c
+  tests/tables/fill.c
+  tests/tables/module_maker.c
+  tests/tables/test_tables.c
+  tests/tables/variables.c)
+target_include_directories(test_tables PRIVATE tests/system)
+target_link_libraries(test_tables PRIVATE xd_tables xd_system)
+target_link_options(test_tables PRIVATE -no-pie)
+add_test(NAME tables COMMAND ${XD_TABLES_RUN} --program $<TARGET_FILE:test_tables>)
+add_test(NAME tables_other_processors COMMAND ${XD_TABLES_RUN} --others ${PROJECT_BINARY_DIR}/tables-others)
+
 # Tests with the game's own source, from XD_DECOMP.
 if(XD_DECOMP)
   set(XD_GAME_DIR ${PROJECT_BINARY_DIR}/game-source)
@@ -333,10 +355,16 @@ if(XD_DECOMP)
   # It needs graphics headers that are not ours either.
   set(XD_GX_HEADERS "" CACHE PATH "Aurora's include folder, for the system layer's game-source test")
   if(XD_GX_HEADERS)
-    add_test(NAME system_game_source COMMAND Python3::Interpreter
-      ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
-      --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS} --work ${PROJECT_BINARY_DIR}/system-game)
-    set_tests_properties(system_game_source PROPERTIES PROCESSORS 4)
+    # The game's files are compiled once, for both tests.
+    set(XD_GAME_RUN Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/system/game_source/run_game_tests.py
+      --work ${PROJECT_BINARY_DIR}/game-files)
+    add_test(NAME game_files_compile COMMAND ${XD_GAME_RUN} --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS})
+    add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
+    add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
+      --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
+    set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
+    set_tests_properties(system_game_source tables_game_source PROPERTIES FIXTURES_REQUIRED game_files)
+    set_tests_properties(tables_game_source PROPERTIES PROCESSORS 4)
   endif()
 
   # The game's own sound library, playing through the mixer on the system layer

@@ -1,6 +1,6 @@
 # What the game still needs to link
 
-Counted by linking all 517 game files with this layer, matrix and GX headers from Aurora (the test `system_game_source` writes the list to `build/host/system-game/other_parts.txt`). 281 names belong to other parts. Another 38 come with devkitARM's C and C++ libraries.
+Counted by linking all 517 game files with this layer, matrix and GX headers from Aurora (the test `system_game_source` writes the list to `build/host/game-files/system-test/other_parts.txt`). 281 names belong to other parts. Another 38 come with devkitARM's C and C++ libraries.
 
 | Part | Names | |
 |---|---|---|
@@ -17,6 +17,5 @@ Written here, but only to stop with their name when reached:
 
 Not a missing name, but missing work:
 
-1. **`common_rel` tables.** The game's portable branches expect the data of the disc's `common_rel` module rearranged into native structures. The PC port has about 2,000 lines for this. Without it the game reads its move, item and Pokemon tables wrongly.
-2. **Address list from a full build.** `gen_dol_map.py` was run on object files made on a PC: 14 names the game asks for, 8,755 addresses, and all 249 variables and functions that the battle scripts name are covered. C++ methods and overloaded functions are left out, since our compiler spells them differently; a module that points at one stops with the address.
-3. **Save-state of the current area.** Needs the script engine running, so it is untested.
+1. **Address list from a full build.** `gen_dol_map.py` was run on object files made on a PC: 14 names the game asks for, 8,756 addresses, and all 249 variables and functions that the battle scripts name are covered. C++ methods and overloaded functions are left out, since our compiler spells them differently; a module that points at one stops with the address.
+2. **Save-state of the current area.** Needs the script engine running, so it is untested.

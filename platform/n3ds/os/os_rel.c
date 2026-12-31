@@ -3,7 +3,8 @@
  * A module is a big-endian GameCube file with PowerPC code. The game's own C++
  * replaces that code, so what is left to do is what linking does to the data:
  * fill in the addresses inside it. Addresses are written big-endian, because
- * the game reads every pointer in a module through its big-endian helpers.
+ * the game reads the pointers in a module through its big-endian helpers. Its
+ * data tables are the exception; tables/xd_tables.c turns them round at the end.
  *
  * XD's modules do one more thing. Their _prolog, a few instructions long, stores
  * the addresses of the module's tables in variables of the main program, and the
@@ -14,6 +15,8 @@
  * turned into the real one. Any instruction beyond the few such code needs
  * stops the game. */
 #include "xd_internal.h"
+#include "xd_module.h"
+#include "../tables/xd_tables.h"
 #include <string.h>
 
 enum { /* relocation types: PowerPC's, then Nintendo's */
@@ -24,21 +27,11 @@ enum { /* relocation types: PowerPC's, then Nintendo's */
 typedef struct Module {
     u8* file;
     u8* bss;
-    u32 id, sections, table;
+    u32 id, sections;
     u32 prolog_section, prolog;
 } Module;
 
-/* A section's bytes, or NULL for an empty one. *code: holds instructions. */
-static u8* section(const Module* m, u32 i, u32* size, int* code) {
-    if (i >= m->sections) xd_fatal("Module %u names section %u of %u", m->id, i, m->sections);
-    const u8* e = m->file + m->table + i * 8;
-    u32 off = xd_be32(e);
-    *size = xd_be32(e + 4);
-    *code = off & 1;
-    off &= ~3u;
-    if (*size == 0) return NULL;
-    return off ? m->file + off : m->bss;
-}
+static u8* section(const Module* m, u32 i, u32* size, int* code) { return xd_module_section(m->file, m->bss, i, size, code); }
 
 static u8* data_section(const Module* m, u32 i) {
     u32 size;
@@ -151,7 +144,7 @@ static void store(Cpu* c, Word to, Word value, u32 instruction) {
         xd_fatal("Module %u: _prolog has an instruction (%08X) that is not a plain store", c->m->id, instruction);
     if (value.is == UNSET) xd_fatal("Module %u: _prolog stores a value that could not be worked out", c->m->id);
     u32* ours = main_program(c->m, to.bits, 1);
-    *ours = value.is == OWN_ADDRESS ? native32(real(c->m, value.bits)) : value.bits;
+    xd_tables_store(c->m->id, to.bits, ours, value.is == OWN_ADDRESS ? native32(real(c->m, value.bits)) : value.bits);
 }
 
 static void run_prolog(const Module* m, const u8* text, u32 size, const u8* from_here) {
@@ -197,7 +190,7 @@ static void run_prolog(const Module* m, const u8* text, u32 size, const u8* from
 
 BOOL OSLinkFixed(void* module, void* bss) {
     u8* f = module;
-    Module m = {f, bss, xd_be32(f), xd_be32(f + 0x0C), xd_be32(f + 0x10), f[0x30], xd_be32(f + 0x34)};
+    Module m = {f, bss, xd_be32(f), xd_module_sections(f), f[0x30], xd_be32(f + 0x34)};
     u32 version = xd_be32(f + 0x1C);
     if (version < 1 || version > 3 || m.sections == 0 || m.sections > MAX_SECTIONS)
         xd_fatal("A game module has a damaged header");
@@ -213,6 +206,7 @@ BOOL OSLinkFixed(void* module, void* bss) {
         run_prolog(&m, text, size & ~3u, from_here);
         xd_host_free(from_here, XD_MEM_NORMAL);
     }
+    xd_tables_linked(f, bss);
     return TRUE;
 }
 

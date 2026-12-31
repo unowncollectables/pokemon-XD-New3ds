@@ -25,6 +25,7 @@ All paths are under `platform/n3ds/` unless they say otherwise.
 | `os/gsthread.c` | Coroutines for the game's own thread system. |
 | `os/os_time.c`, `os_misc.c`, `xd_mem.c` | Clock, alarms, text, reset, settings; heap area, low memory, locked cache. |
 | `os/os_rel.c` | Links the data of the disc's modules, and steps through their start code for the few stores it makes. |
+| `tables/` | Converts the tables that those modules bring: [notes](tables.md). |
 | `os/ctr/` | The 3DS side with libctru, and the program's `main`. **Never run.** |
 | `vi/vi.c` | Refresh counting and frame pacing. |
 | `pad/` | Buttons, sticks, C stick, triggers, rumble state. |
@@ -53,8 +54,9 @@ clock only moves when somebody waits, with a made-up disc.
 | `system_game_source` | the game's own code on this layer, 32-bit | 7 of 7, 170,503 checks |
 
 The last one needs `XD_DECOMP`, and `XD_GX_HEADERS` set to a folder with `dolphin/gx.h` and
-`dolphin/mtx.h` (Aurora's include folder was used), both outside this repository. It copies the
-decomp's source to the build folder, runs the two `fix_*.py` tools on the copy, and compiles and
+`dolphin/mtx.h` (Aurora's include folder was used), both outside this repository. Before it,
+`game_files_compile` copies the decomp's source to the build folder, runs the two `fix_*.py` tools
+on the copy and compiles it, for this test and the one of the [data tables](tables.md). The test
 links all 517 portable game files; without the tools 483 of them compile. XD's own `main()` then
 runs from its first line through its heap set-up until it asks the graphics part for something. Its
 thread system, file reader, controller reader and memory card code run on made-up files: 3,000

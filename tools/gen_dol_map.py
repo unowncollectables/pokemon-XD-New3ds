@@ -45,6 +45,11 @@ if os.path.exists(config):
         if name not in symbols and symbol in symbols:
             symbols[name] = symbols[symbol]
 
+# The variables that each room's module fills are one unnamed stretch there. The
+# decomp keeps them as an array under this name.
+start, end = symbols["floordata"][0] + 4, symbols["pokemon_data_number"][0]
+symbols["relglobal_unk270"] = (start, end - start, "sbss")
+
 asked = set()
 for root, _, names in os.walk(o.source):
     for n in names:

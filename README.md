@@ -1,0 +1,57 @@
+# Pokémon XD for the New 3DS
+
+An early attempt at a native port of *Pokémon XD: Gale of Darkness* to the
+New Nintendo 3DS. The aim is a port built from source, not an emulator.
+
+**There is nothing to play yet.** So far there is only the build and its checks.
+The first parts of the port are being added one at a time. Nothing here has run
+on a real 3DS.
+
+## You need your own game
+
+No game code, pictures, sound, text or disc data is included, and none will be.
+A finished port would read those from the player's own copy of the game. Please
+don't open issues asking for game files, and don't attach any.
+
+## What is here
+
+| Folder | What it is for | State |
+| --- | --- | --- |
+| `platform/n3ds/` | The 3DS side: graphics, system, input, sound | Empty so far |
+| `tests/` | Tests that run on a PC with made-up data | Repository checks only |
+| `tools/` | The test command and the repository check | Working |
+| `docs/` | Design notes | [How parts are added](docs/adding-a-part.md) |
+
+This table changes only when a part is really on `main` and passes the tests.
+Unfinished functions are marked as unfinished in the code, and say so when
+called instead of pretending to work.
+
+## Build and test
+
+There is one source tree and one build. On Linux, or in WSL on Windows, with
+CMake 3.20 or newer, a C and C++ compiler, Python 3 and Git:
+
+```sh
+tools/test.sh
+```
+
+That builds everything and runs every test together. It doesn't make a 3DS
+program yet.
+
+## Rules for this repository
+
+- Only code written for this project goes in. Nothing is copied from the game,
+  a decompilation, another port or a library, whatever its licence.
+- No disc images, archives, extracted files, compiled programs or build output.
+  `tools/check_repo.py` refuses them, and it runs with the tests.
+- Every change goes on top of the last one, and `main` always passes the tests.
+
+No licence has been chosen yet.
+
+## Credits
+
+Made by [unowncollectables](https://github.com/unowncollectables).
+
+This is an unofficial fan project. It isn't connected to or endorsed by
+Nintendo, The Pokémon Company, Game Freak, Creatures or Genius Sonority. Their
+names and trademarks belong to them.

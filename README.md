@@ -3,9 +3,8 @@
 An early attempt at a native port of *Pokémon XD: Gale of Darkness* to the
 New Nintendo 3DS. The aim is a port built from source, not an emulator.
 
-**There is nothing to play yet.** So far there is only the build and its checks.
-The first parts of the port are being added one at a time. Nothing here has run
-on a real 3DS.
+**There is nothing to play yet.** This repository holds first building blocks,
+added one at a time. Nothing here has run on a real 3DS.
 
 ## You need your own game
 
@@ -17,10 +16,11 @@ don't open issues asking for game files, and don't attach any.
 
 | Folder | What it is for | State |
 | --- | --- | --- |
-| `platform/n3ds/` | The 3DS side: graphics, system, input, sound | Empty so far |
-| `tests/` | Tests that run on a PC with made-up data | Repository checks only |
+| `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Not built for the 3DS yet |
+| `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
+| `tests/` | Tests that run on a PC with made-up data | Working |
 | `tools/` | The test command and the repository check | Working |
-| `docs/` | Design notes | [How parts are added](docs/adding-a-part.md) |
+| `docs/` | Design notes, and [how parts are added](docs/adding-a-part.md) | |
 
 This table changes only when a part is really on `main` and passes the tests.
 Unfinished functions are marked as unfinished in the code, and say so when
@@ -29,7 +29,7 @@ called instead of pretending to work.
 ## Build and test
 
 There is one source tree and one build. On Linux, or in WSL on Windows, with
-CMake 3.20 or newer, a C and C++ compiler, Python 3 and Git:
+CMake 3.20 or newer, a C and C++ compiler, Python 3 with numpy, and Git:
 
 ```sh
 tools/test.sh

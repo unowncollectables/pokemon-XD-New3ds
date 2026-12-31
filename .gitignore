@@ -46,6 +46,13 @@ __pycache__/
 *.gci
 *.raw
 *.sav
+*.pkx
+*.dat
+
+# Made from the player's own game. Never commit these either.
+*.xdt
+*.xdtm
+*.tga
 
 # Archives
 *.7z

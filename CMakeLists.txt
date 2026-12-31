@@ -131,7 +131,8 @@ if(XD_DECOMP)
 endif()
 
 if(NINTENDO_3DS)
-  # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
+  # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows. An
+  # early state of this tree was built that way, the present one not yet.
   # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
   target_sources(xd_port PRIVATE
     platform/n3ds/audio/xd_out_ndsp.c
@@ -156,6 +157,13 @@ if(NINTENDO_3DS)
       "-w;-Wno-int-conversion;-Wno-implicit-function-declaration;-Wno-incompatible-pointer-types")
     target_link_libraries(xd_sound_library PUBLIC xd_port xd_system)
   endif()
+
+  # Draws the game's fixed color set-ups with made-up colors and checks the pixels.
+  ctr_add_shader_library(setups_v tests/materials/n3ds/setups.v.pica)
+  dkp_add_embedded_binary_library(setups_shader setups_v)
+  add_executable(material_setups tests/materials/n3ds/main.cpp)
+  target_link_libraries(material_setups PRIVATE xd_port setups_shader citro3d ctru m)
+  ctr_create_3dsx(material_setups)
   return()
 endif()
 
@@ -237,14 +245,22 @@ target_link_libraries(material_state PUBLIC xd_port)
 
 add_executable(test_material_plans tests/materials/mat_unit_test.cpp)
 target_link_libraries(test_material_plans PRIVATE xd_port)
+add_executable(test_material_setups tests/materials/mat_setups_test.cpp)
+target_link_libraries(test_material_setups PRIVATE xd_port)
 add_executable(test_material_state tests/materials/mat_state_test.cpp)
 target_link_libraries(test_material_state PRIVATE xd_port)
 add_executable(test_material_citro3d tests/materials/mat_citro3d_test.cpp)
 target_link_libraries(test_material_citro3d PRIVATE material_state)
 add_test(NAME material_plans COMMAND test_material_plans)
+add_test(NAME material_setups COMMAND test_material_setups)
 add_test(NAME material_state COMMAND test_material_state
   ${PROJECT_SOURCE_DIR}/platform/n3ds/gx/mat_light.pica ${XD_SHADER})
 add_test(NAME material_citro3d COMMAND test_material_citro3d)
+# The 3DS program that checks these on the 3DS itself, here on a simulated one
+add_executable(test_material_program tests/materials/n3ds/on_pc.cpp)
+target_link_libraries(test_material_program PRIVATE material_state)
+add_test(NAME material_program COMMAND test_material_program)
+add_test(NAME material_program_notices COMMAND test_material_program spoil)
 
 # Geometry and materials drawing together
 add_executable(test_depth_fog tests/gx/depth_fog_test.cpp)

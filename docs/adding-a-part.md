@@ -26,7 +26,3 @@ on `main` rather than living beside it.
 | `docs/` | One page of notes for each part |
 | `tools/` | Scripts for building and checking |
 | `build/` | Build output, never committed |
-
-`platform/n3ds/gx/tev_state`, `tev_lower` and `tev_citro3d`,
-`docs/tev-mapping.md` and `tools/build-tev-test.ps1` are kept free for the
-colour-mixing code. It is written but hasn't been added here yet.

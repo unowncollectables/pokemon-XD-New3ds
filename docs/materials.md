@@ -80,12 +80,35 @@ that for the PICA.
 Emboss bump mapping is exact: GX's `prev + (T1 - T2) R` leaves the 0..1 range in
 between, so it is rebuilt as `s = T1 + (1 - T2) - 1/2`, `m = mix(1/2, s, R)`,
 `out = prev + m - 1/2`. That holds as long as the two heights differ by no more
-than half; past that it clips. This answers the emboss error of 193 of 255 in the
-stage by stage version. It needs a texture for each height and has not been run in
-the emulator. That other version is the colour-mixing code (`tev_*`), written
-separately and not on `main` when this page was made. The two meet at the emboss
-handling: this one can take its place there, and `mat_pica_pack` gives the
-register words if that code should send them.
+than half; past that it clips. The height
+map read at two places takes two texture units.
+
+This is the port's only way from TEV to PICA. An earlier one, written apart from it, turned
+each GX stage into one to three PICA stages and was up to 193 of 255 off on emboss. It was left out
+when the two were joined: this one covers all it did with fewer stages. Its one advantage was
+that a result stayed valid when constants changed; see the cost below. Its list
+of the game's fixed set-ups and its 3DS test are kept, and now test `mat_plan`.
+
+### The set-ups the game spells out itself
+
+Particles, layers, the library's presets, shadows and emboss have fixed stages in the code.
+`material_setups` plans all 26 with made-up colours, opaque and blended. Each takes one pass:
+
+| Set-up | GX stages | PICA stages |
+|---|---|---|
+| Particles, kinds `80000480` and `80100480` | 3 | 2 |
+| Particles, kinds `00000400` (and `00000480`, the same set-up) and `00100480` | 1, 2 | 2 |
+| Other particle kinds | 1-2 | 1 |
+| Layers, modes 0 to 7 | 1-2 | 1, or 2 for modes 2 and 7 |
+| Presets, used twice in a row | 2 | 1-3 |
+| Shadow on a lit colour | 2 | 1 |
+| Emboss on a lit colour | 3 | 3 |
+
+The worst difference is 3 of 255. Emboss with heights further than half apart is up to 127 off.
+
+**A cost to watch:** the constants are part of a plan. A particle whose colour changes needs a new
+plan, 2 to 5 microseconds each on this PC and unmeasured on a 3DS. If a scene has hundreds of
+these in a picture, plans whose constants can be swapped will be needed.
 
 ### Results
 
@@ -223,8 +246,6 @@ copy filter (a slight vertical blur) is left out.
   two things each (colour registers and constants).
 - **Textures:** `MatTexBind` gives map, coordinate and channel order per unit.
   Swapped channels need a texture converted in that order.
-- **`tev_*`, the colour-mixing code:** `mat_plan` covers the same ground for whole
-  materials, emboss included (section 2).
 - **Second colour target and shadow maps** are the renderer's to create.
 - **PICA lighting for highlights** needs two more shader outputs (normal as a
   quaternion, a constant view vector). `mat_frag_spec` and its table are ready;
@@ -280,11 +301,21 @@ All of it was written for this port. No line comes from any of these projects.
 | Test | What it does |
 |---|---|
 | `material_plans` | Hand cases and 60,000 random TEV programs against the GameCube formula |
+| `material_setups` | The 26 set-ups the game's code spells out, planned and compared with the GameCube formula |
+| `material_program`, `material_program_notices` | The 3DS program below on a PC, and that it reports a spoiled picture |
 | `material_state` | Alpha test, blending, lighting (also through the shader's text), fog, warps, registers |
 | `material_citro3d` | That no field gets lost on the way to citro3d, against stand-ins |
 | `depth_and_fog` | Geometry and materials drawing together, as above |
 | `material_registers_game_source` | Needs `XD_DECOMP` and clang. Random calls into the game's own graphics library, read back by `mat_regs` |
 | `material_census_game_source` | Needs `XD_DECOMP` and clang. The game's own material compiler over all 14,148 plain materials, every one planned and drawn |
+
+`tests/materials/n3ds/` is the same check as a 3DS program: it draws the 26 set-ups through
+`mat_citro3d`, reads its own pixels back and prints the largest difference of each, then PASS or
+FAIL (more than 6 of 255). `tools/build-3ds.ps1` builds it with the rest of the tree on
+Windows, into `build/n3ds/material_setups.3dsx`. In its first form, with the stage by stage version,
+it passed in the Azahar 2127.1.1 emulator with the OpenGL and the software renderer, emboss
+left out. In this form it was checked against the 3DS libraries' headers and run on a PC with a
+simulated screen (`material_program`), but not in the emulator yet.
 
 The census program is built too. For the larger sets run
 `build/host/material_census SET WORKERS SAMPLES` with `one`, `two`, `three`,
@@ -296,7 +327,7 @@ altered copies go to the build folder only.
 ## 9. Next, on the PC
 
 1. Put the joined shader through picasso.
-2. Try in Azahar: a few plans (emboss, two passes, highlight in alpha), the fog
+2. Run `material_setups.3dsx` in Azahar. Then try there: two passes, highlight in alpha, the fog
    table with the w-buffer, one alpha test in two draws.
 3. Read the material flags of every model on the disc and run them through the
    census. That turns "possible" into "used" and shows whether the open cases

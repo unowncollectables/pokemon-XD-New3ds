@@ -1,0 +1,26 @@
+; Flat tiles on the top screen. Every texture holds one colour, so its middle will do.
+.fvec projection[4]
+.constf half(0.5, 0.5, 0.5, 1.0)
+
+.out opos position
+.out ocol color
+.out omap0 texcoord0
+.out omap1 texcoord1
+.out omap2 texcoord2
+
+.alias corner v0
+.alias lit v1
+
+.proc main
+	mov r1.w, half.wwww
+	mov r1.xyz, corner
+	dp4 opos.w, projection[3], r1
+	dp4 opos.z, projection[2], r1
+	dp4 opos.y, projection[1], r1
+	dp4 opos.x, projection[0], r1
+	mov omap0, half
+	mov omap1, half
+	mov omap2, half
+	mov ocol, lit
+	end
+.end

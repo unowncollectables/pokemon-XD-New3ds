@@ -46,12 +46,16 @@ CMake 3.20 or newer, a C and C++ compiler, Python 3 with numpy, and Git
 tools/test.sh
 ```
 
-That builds everything and runs every test together. It doesn't make a 3DS
-program yet. With `XD_DECOMP` set to a checkout of the public decompilation,
+That builds everything and runs every test together. With `XD_DECOMP` set to a checkout of the public decompilation,
 kept outside this folder, it also runs the game's own drawing, material and math source
 and its sound library through the port's code. With `XD_GX_HEADERS` set to Aurora's `include` folder as well, it
 compiles all the portable game files and runs the game's own thread, file and save code on the
 system layer, and its movie player on our decoder. What a run leaves out, it says at the end.
+
+On Windows with devkitPro's 3DS tools, `tools/build-3ds.ps1` builds the same tree for the
+3DS. The only 3DS program so far is a test that draws made-up colors and checks its own pixels.
+The script and an early state of the tree worked with the real compiler. The present state hasn't
+been tried with it.
 
 ## Rules for this repository
 

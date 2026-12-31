@@ -91,7 +91,8 @@ int64_t __divdi3(int64_t a, int64_t b) { uint64_t q = divmod(mag(a), mag(b), NUL
 int64_t __moddi3(int64_t a, int64_t b) { uint64_t r; divmod(mag(a), mag(b), &r); return a < 0 ? -(int64_t)r : (int64_t)r; }
 int64_t __divmoddi4(int64_t a, int64_t b, int64_t* r) { *r = __moddi3(a, b); return __divdi3(a, b); }
 
-/* %d %i %u %x %X %p %s %c with width, precision, 0, -, l, ll, z. No floats. */
+/* %d %i %u %x %X %p %s %c with width, precision, 0, -, l, ll, z. A float
+ * (%f) comes without width. */
 int vsnprintf(char* restrict out, size_t max, const char* restrict f, va_list ap) {
     size_t at = 0;
 #define PUT(c) do { if (at + 1 < max) out[at] = (char)(c); at++; } while (0)
@@ -118,6 +119,16 @@ int vsnprintf(char* restrict out, size_t max, const char* restrict f, va_list ap
             *--s = (char)va_arg(ap, int), n = 1;
         } else if (*f == '%') {
             *--s = '%', n = 1;
+        } else if (*f == 'f') {
+            double d = va_arg(ap, double);
+            neg = d < 0;
+            if (neg) d = -d;
+            for (int i = 0; i < prec; i++) d *= 10;
+            uint64_t v = (uint64_t)(d + 0.5);
+            for (int i = 0; i < prec; i++, v /= 10) *--s = (char)('0' + v % 10);
+            if (prec > 0) *--s = '.';
+            do *--s = (char)('0' + v % 10); while (v /= 10);
+            n = (size_t)(buf + 23 - s);
         } else {
             uint64_t v;
             unsigned base = 10;

@@ -1,12 +1,12 @@
 # Sound: how the port should do it
 
-**State:** the mixer, the decoder, the music player and the 3DS output are here and tested on a
-PC. Nothing has been heard on a 3DS or in an emulator. Two parts that this page describes are
-**not here yet**, so the game's own sound can't play:
+**State:** the mixer, the decoder, the music player, the 3DS output and the layer that puts the
+game's own sound library on top of them are here. The library, compiled from a checkout of the
+decomp, plays made-up music and effects through them on a PC, with its own reverb. Nothing has
+been heard on a 3DS or in an emulator, and no sound from the game was used.
 
-- the layer that puts the game's sound library on top of the mixer.
-- the reverb, which still has to be written. The mixer only offers the place for it
-  (`XdEffect` in `xd_sound.h`).
+The library is not in this repository. With `XD_DECOMP` set, the build takes it from the
+player's own checkout, which is only read.
 
 ## Decision
 
@@ -50,13 +50,16 @@ So a frame may take up to about 40 ms before the sound breaks, and a new sound s
 60 ms after the game asks for it (40 waiting, 20 in the chip's buffers). `XD_TICKS_AHEAD`
 trades one for the other.
 
-Three things need care:
+Four things need care:
 
 - **Stream buffers:** the library overwrites what it thinks has been heard. The mixer may be
   40 ms behind, so positions have to be reported late, and a stopped stream has to be silenced
   in the ticks already waiting (`xd_sound_cancel`).
 - **Reverb settings:** the game frees and remakes the reverb's memory while it may be running
-  on another core. `xd_out_lock` is there to guard it.
+  on another core, and the library has no lock there. So its three functions for that are renamed
+  when it is compiled (`xd_musyx_types.h`), and the game gets ours, which take `xd_out_lock`.
+- **Sizes of enums:** the game's files and the library are built with `-fno-short-enums` and the
+  rest of the port is not, so no structure that both sides use may hold an enum.
 - **Pace:** the chip runs at about 32,728 Hz. Ticks follow the finished 32,000 Hz blocks, not
   the chip's frames, or the music would play 2.3 % fast.
 
@@ -67,9 +70,12 @@ ESTIMATES, without cache misses. Not timed on a 3DS.
 - decode 16 cycles a sample, interpolate 29, envelope 14, each output or send 13
 - about 111 cycles a sample for a voice with stereo output and stereo send: 0.44 % of an
   804 MHz core
-- a reverb in single precision about 270 cycles a sample a side: 2 to 3 % of a core. The
-  decomp's exact C version comes out at roughly 1,000 to 1,400.
-- 24 voices with such a reverb: about 14 % of one core. All 64: about 32 %.
+- the library's own reverb, in the decomp's exact C version, roughly 1,000 to 1,400 cycles a
+  sample for each of its three sides: 12 to 17 % of a core
+- 24 voices with that reverb: about 25 % of one core. All 64: about 45 %.
+
+If the reverb turns out too slow, one in single precision would take about 270 cycles a sample a
+side. None is written.
 
 The library's own logic runs on the game's thread and has not been estimated.
 
@@ -87,7 +93,7 @@ The library's own logic runs on the game's thread and has not been estimated.
 ## Not supported
 
 There is no plan for a second studio, studio inputs, Dolby Pro Logic II, headphone surround,
-the compressor, or virtual samples. The layer under the library has to stop with a message if the
+the compressor, or virtual samples. The layer under the library stops with a message if the
 game ever asks for one. In the decomp the
 game starts one studio with flags that ask for none of these, and no game file names the
 functions for studio inputs or virtual samples. Its mono and stereo setting is handled inside
@@ -110,6 +116,8 @@ the library and needs nothing here.
 | `xd_music` | plays a streamed music file on its own, without the library |
 | `xd_voice` | the mixer: 64 voices, pitch, envelopes, sends, filter |
 | `xd_sound` | the queue between the library's side and the mixer |
+| `xd_musyx` | takes the place of the library's four hardware files: voices, sample memory, interrupts, and the lock around its reverb |
+| `xd_musyx_types.h` | goes in front of every file of the library, so that its types and the port's agree |
 | `xd_out.h`, `xd_out_ndsp` | output through the 3DS sound chip |
 
 The mixer asks for core 2. That needs the program's header to allow it, and
@@ -127,6 +135,7 @@ The mixer asks for core 2. That needs the program's header to allow it, and
 | Streamed music | equal over 3 loops, no gaps with reads up to 400 ms late. Reads 5 seconds late do leave gaps, as they must |
 | Mixer | a 1 kHz tone keeps its level, with everything else 66 to 85 dB below it |
 | 3DS output against a stand-in chip | 657,000 mixed samples in order, 200 ticks a second, both sides of a stream starting in the same chip frame |
+| The game's sound library (needs `XD_DECOMP`) | in a 32-bit program, on the system layer: a stereo stream of 270,000 samples equal to the decoder's, 4 times round its ring; effects at the right length, pitch and side; 80 asked for, 16 at once; the voice limit; the reverb once a tick, and its memory touched only with the lock held; sample memory given back |
 
 ## Outside sources read
 
@@ -137,6 +146,7 @@ Nothing was copied. Facts, names, structure layouts and numbers only.
 | `xd_adpcm`, `xd_wave` | the ADPCM format as general knowledge; the game's `GSsnd/sndStream.cpp` and `GSsnd.cpp` for its stream header; the PC port's `dsp_core.cpp` for the rounding |
 | `xd_music` | the same, and libctru's `ndsp` for what the chip can queue |
 | `xd_voice`, `xd_sound` | MusyX `hw_dspctrl.c` and `hardware.c` in the decomp; the PC port's `platform/audio/dsp`, for what the chip's program does |
+| `xd_musyx` | MusyX in the decomp: the four files it replaces, for what the rest of the library expects of them, and its headers |
 | `xd_out_ndsp`, `tests/audio/fake3ds` | libctru's `ndsp` headers and source, `synchronization.h`, `thread.h`; comments in PuebloCTR's `audio_3ds.cpp` for its measured times |
 
 ## Not verified
@@ -145,4 +155,5 @@ Nothing was copied. Facts, names, structure layouts and numbers only.
   3DS output was checked against libctru's headers and run against a stand-in for the chip.
 - No sound from the game was used. The stream header layout follows the game's code and has
   not been compared with a real file.
+- The library compiled for the 3DS. The build has it, but no 3DS compiler has tried it.
 - Real voice counts in battle, and so the real cost.

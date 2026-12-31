@@ -1,11 +1,12 @@
-/* Entry and helpers for the tests that run the game's own code. */
+/* Entry and helpers for the 32-bit tests that run code of the game's own. The test
+ * lists itself in t_bare. */
 #include "test.h"
 #include <stdio.h>
 #include <string.h>
 
 int t_checks;
 static const char* s_expect;
-extern const Test t_game[];
+extern const Test t_bare[];
 long sys3(long n, long a, long b, long c);
 void bare_exit(int code) __attribute__((noreturn));
 void* bare_map(size_t size);
@@ -42,7 +43,7 @@ void t_not_ours(const char* name) {
 
 int main(int argc, char** argv) {
     extern void (*__init_array_start[])(void), (*__init_array_end[])(void);
-    for (const Test* t = t_game; t->name; t++) {
+    for (const Test* t = t_bare; t->name; t++) {
         if (argc < 2) t_print(t->name), t_print("\n");
         else if (!strcmp(argv[1], t->name)) {
             for (void (**f)(void) = __init_array_start; f < __init_array_end; f++) (*f)();

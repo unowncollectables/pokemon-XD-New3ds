@@ -6,7 +6,7 @@ Counted by linking all 517 game files with this layer, matrix and GX headers fro
 |---|---|---|
 | Graphics | 179 | 177 `GX...` and `PortGX_ReadCPUFifoWriteReg`, `PortGX_SetArrayLE` |
 | Matrix and vector math | 59 | `PSMTX...`, `C_MTX...`, `PSVEC...`, quaternions |
-| Sound | 40 + 1 | 40 `snd...` and `AIInit` |
+| Sound | 40 + 1 | 40 `snd...` and `AIInit`. All are there once the game's sound library is built with `audio/xd_musyx.c`; this test leaves them out. |
 | Movies | 1 | `THPAudioDecode` |
 | Exact math | 1 | `__frsqrte`. In `compat/xd_frsqrte.c`; the test leaves it out. |
 

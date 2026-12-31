@@ -77,6 +77,39 @@ add_library(xd_system STATIC
   platform/n3ds/vi/vi.c)
 target_include_directories(xd_system PUBLIC platform/n3ds/include)
 
+# Parts that need the game's own source or its sound library's. Neither is ours
+# and neither is here: XD_DECOMP names a checkout of the decompilation outside
+# this folder. It is only read; altered copies are written to the build folder.
+set(XD_DECOMP "" CACHE PATH "Checkout of Pokemon-XD-Decomp")
+
+if(XD_DECOMP)
+  # The game's sound library on our mixer. xd_musyx.c takes the place of the files
+  # that talk to the GameCube's hardware. Where the game changed one of the
+  # library's files, its copy is used.
+  set(XD_LIBRARY ${XD_DECOMP}/extern/musyx)
+  file(GLOB_RECURSE XD_LIBRARY_FILES RELATIVE ${XD_LIBRARY}/src ${XD_LIBRARY}/src/musyx/runtime/*.c)
+  list(FILTER XD_LIBRARY_FILES EXCLUDE REGEX
+    "/(hw_dolphin|hw_dspctrl|dsp_import|hw_aramdma|hw_pc|hw_lib_dummy|profile)\\.c$")
+  set(XD_SOUND_LIBRARY)
+  foreach(file IN LISTS XD_LIBRARY_FILES)
+    if(EXISTS ${XD_DECOMP}/src/${file})
+      list(APPEND XD_SOUND_LIBRARY ${XD_DECOMP}/src/${file})
+    else()
+      list(APPEND XD_SOUND_LIBRARY ${XD_LIBRARY}/src/${file})
+    endif()
+  endforeach()
+  if(NOT XD_SOUND_LIBRARY)
+    message(FATAL_ERROR "XD_DECOMP has no sound library in extern/musyx: ${XD_DECOMP}")
+  endif()
+  set(XD_SOUND_LIBRARY_FLAGS
+    -DMUSY_TARGET=MUSY_TARGET_DOLPHIN
+    -DMUSY_VERSION_MAJOR=2 -DMUSY_VERSION_MINOR=0 -DMUSY_VERSION_PATCH=3
+    -include ${PROJECT_SOURCE_DIR}/platform/n3ds/audio/xd_musyx_types.h
+    -I${PROJECT_SOURCE_DIR}/platform/n3ds/audio
+    -I${PROJECT_SOURCE_DIR}/platform/n3ds/include
+    -isystem ${XD_LIBRARY}/include)
+endif()
+
 if(NINTENDO_3DS)
   # With devkitPro's 3DS toolchain file. Not yet tried with the real compiler.
   # The shader, geo.v.pica, isn't built here yet: no program uses it so far.
@@ -88,6 +121,15 @@ if(NINTENDO_3DS)
   target_sources(xd_system PRIVATE
     platform/n3ds/os/ctr/main_ctr.c
     platform/n3ds/os/ctr/xd_host_ctr.c)
+  if(XD_DECOMP)
+    # Built from the player's own checkout, so only for the player's own use.
+    # The game's files need enums of 4 bytes, and so does what they share.
+    add_library(xd_sound_library STATIC platform/n3ds/audio/xd_musyx.c ${XD_SOUND_LIBRARY})
+    target_compile_options(xd_sound_library PRIVATE ${XD_SOUND_LIBRARY_FLAGS} -fno-short-enums)
+    set_source_files_properties(${XD_SOUND_LIBRARY} PROPERTIES COMPILE_OPTIONS
+      "-w;-Wno-int-conversion;-Wno-implicit-function-declaration;-Wno-incompatible-pointer-types")
+    target_link_libraries(xd_sound_library PUBLIC xd_port xd_system)
+  endif()
   return()
 endif()
 
@@ -243,10 +285,7 @@ add_test(NAME system_other_processors COMMAND ${XD_SYSTEM_RUN} --others ${PROJEC
 # These count real time, so nothing else runs beside them.
 set_tests_properties(system_real_threads PROPERTIES RUN_SERIAL TRUE)
 
-# Tests with the game's own source. That source is not ours
-# and is not here: XD_DECOMP names a checkout of the decompilation outside this
-# folder. Altered copies are written to the build folder only.
-set(XD_DECOMP "" CACHE PATH "Checkout of Pokemon-XD-Decomp, for the game-source tests")
+# Tests with the game's own source, from XD_DECOMP.
 if(XD_DECOMP)
   set(XD_GAME_DIR ${PROJECT_BINARY_DIR}/game-source)
   set(XD_GAME_TEST ${PROJECT_SOURCE_DIR}/tests/geo/game_source)
@@ -299,6 +338,11 @@ if(XD_DECOMP)
       --decomp ${XD_DECOMP} --gx ${XD_GX_HEADERS} --work ${PROJECT_BINARY_DIR}/system-game)
     set_tests_properties(system_game_source PROPERTIES PROCESSORS 4)
   endif()
+
+  # The game's own sound library, playing through the mixer on the system layer
+  add_test(NAME sound_library_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/audio/library/run_library_test.py
+    ${PROJECT_BINARY_DIR}/sound-library ${XD_SOUND_LIBRARY_FLAGS} -- ${XD_SOUND_LIBRARY})
 
   add_test(NAME math_header_game_source COMMAND sh ${PROJECT_SOURCE_DIR}/tests/math/check_header.sh
     ${PROJECT_BINARY_DIR}/math-header-game ${XD_DECOMP})

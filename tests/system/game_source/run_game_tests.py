@@ -45,7 +45,7 @@ subprocess.check_call([sys.executable, os.path.join(HERE, "compile_game.py"), "-
 
 out = os.path.join(o.work, "test")
 os.makedirs(out, exist_ok=True)
-ours = run_tests.layer() + [os.path.join(TESTS, f) for f in ("bare32.c", "fake_disc.c", "host_virtual.c")]
+ours = run_tests.layer() + [os.path.join(TESTS, f) for f in ("bare32.c", "bare32_main.c", "fake_disc.c", "host_virtual.c")]
 ours += sorted(glob.glob(os.path.join(HERE, "*.c*")))
 
 

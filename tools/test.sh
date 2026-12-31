@@ -3,7 +3,7 @@
 # Any failure stops here with a non-zero exit status.
 #
 # XD_DECOMP=/path/to/Pokemon-XD-Decomp adds the tests that run the game's own
-# drawing, material and math source. The checkout has to be outside this folder.
+# drawing, material, sound and math source. The checkout has to be outside this folder.
 # XD_GX_HEADERS=/path/to/aurora/include with it adds the game's own thread, file
 # and save code on the system layer.
 set -euo pipefail

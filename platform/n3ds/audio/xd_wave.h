@@ -12,7 +12,8 @@ extern "C" {
 typedef enum { XD_FMT_ADPCM, XD_FMT_PCM16BE, XD_FMT_PCM8 } XdFormat;
 
 typedef struct {
-    XdFormat       format;
+    uint8_t        format;     /* XdFormat. Not the enum: its size depends on the compiler's flags,
+                                * and the sound library's side is built with others */
     const uint8_t *data;
     uint32_t       start;       /* first sample to play */
     uint32_t       length;      /* samples to play up to when not looped */

@@ -270,7 +270,7 @@ static void save_and_load(void) {
         if (box[i] != kept[i] && i % 5900 != 18 && i % 5900 != 19) EQ(i, -1);
 }
 
-extern const Test t_game[] = {{"real_main_runs_until_graphics", main_reaches_graphics}, {"real_heaps", heaps},
+extern const Test t_bare[] = {{"real_main_runs_until_graphics", main_reaches_graphics}, {"real_heaps", heaps},
                               {"real_gsthread", threads}, {"real_gsdvd", files}, {"real_gsinput", controller},
                               {"real_memory_card_setup", saving},
                               {"real_save_and_load", save_and_load}, TEST_LIST_END};

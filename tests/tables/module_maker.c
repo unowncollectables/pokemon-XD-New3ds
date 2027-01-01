@@ -7,7 +7,7 @@ enum { TEXT = 1, DATA = 4, BSS = 5, SECTIONS = 6, BSS_SIZE = 0x100, DATA_MAX = 0
 typedef struct Link { u32 at, sec, to; int main; } Link;
 static u8 s_data[DATA_MAX];
 static Link s_link[LINKS];
-static struct { u32 address, offset; } s_store[STORES];
+static struct { u32 address, offset, sec; } s_store[STORES];
 static u32 s_id, s_size, s_links, s_stores, s_file_size, s_data_at;
 
 void mod_begin(u32 id) {
@@ -40,8 +40,9 @@ int mod_has_link(u32 at) {
 }
 void mod_store(u32 address, u32 offset) {
     CHECK(s_stores < STORES);
-    s_store[s_stores].address = address, s_store[s_stores++].offset = offset;
+    s_store[s_stores].address = address, s_store[s_stores].offset = offset, s_store[s_stores++].sec = DATA;
 }
+void mod_store_code(u32 address) { mod_store(address, 0), s_store[s_stores - 1].sec = TEXT; }
 
 static u8* s_out;
 static u32 s_pos, s_sec, s_last;
@@ -69,28 +70,30 @@ static void sort_links(void) {
 }
 
 u8* mod_finish(u8* reuse, u8** bss) {
-    u32 code = 0x100, code_size = 0x14 + s_stores * 16 + 0x10, imports, names;
+    u32 code = 0x100, code_size = 12 + s_stores * 16 + 20, imports, names;
     s_data_at = (code + code_size + 31) & ~31u;
     names = (s_data_at + s_size + 7) & ~7u;
     imports = names, names += 16;
     u32 most = names + (s_links + s_stores * 4 + 64) * 8;
     s_out = reuse ? reuse : xd_host_alloc(most, 32, XD_MEM_LINEAR);
     memset(s_out, 0, most);
+    u32 zeroed = bss ? BSS_SIZE : 0;
     if (bss) *bss = xd_host_alloc(BSS_SIZE, 32, XD_MEM_LINEAR);
     s_pos = 0;
-    word(s_id), word(0), word(0), word(SECTIONS), word(0x4C), word(0), word(0), word(3), word(BSS_SIZE);
+    word(s_id), word(0), word(0), word(SECTIONS), word(0x4C), word(0), word(0), word(3), word(zeroed);
     word(0), word(imports), word(16);
     s_out[0x30] = s_out[0x31] = TEXT, s_out[0x33] = BSS;
     xd_put32(s_out + 0x4C + TEXT * 8, code | 1), xd_put32(s_out + 0x50 + TEXT * 8, code_size);
     xd_put32(s_out + 0x4C + DATA * 8, s_data_at), xd_put32(s_out + 0x50 + DATA * 8, s_size);
-    xd_put32(s_out + 0x50 + BSS * 8, BSS_SIZE);
+    xd_put32(s_out + 0x50 + BSS * 8, zeroed);
     memcpy(s_out + s_data_at, s_data, s_size);
-    /* Start code: a stack frame, then four instructions for each store. */
+    /* Start code, as a compiler makes it that was not told to optimise: a stack
+     * frame that r31 points at, then four instructions for each store. */
     s_pos = code;
-    word(0x9421FFF0), word(0x7C0802A6), word(0x90010014);
+    word(0x9421FFE0), word(0x93E1001C), word(0x7C3F0B78);
     u32 body = s_pos - code;
-    for (u32 i = 0; i < s_stores; i++) word(0x3C600000), word(0x38030000), word(0x3C800000), word(0x90040000);
-    word(0x80010014), word(0x7C0803A6), word(0x38210010), word(0x4E800020);
+    for (u32 i = 0; i < s_stores; i++) word(0x3D200000), word(0x3D400000), word(0x394A0000), word(0x91490000);
+    word(0x60000000), word(0x397F0020), word(0x83EBFFFC), word(0x7D615B78), word(0x4E800020);
     CHECK(s_pos <= code + code_size);
     /* The two lists: this module and the main program. */
     sort_links();
@@ -100,8 +103,8 @@ u8* mod_finish(u8* reuse, u8** bss) {
         s_sec = 0, s_last = 0;
         section(TEXT);
         for (u32 i = 0; i < s_stores; i++) {
-            u32 at = body + i * 16, sec = main ? 0 : DATA, to = main ? s_store[i].address : s_store[i].offset;
-            entry(6, sec, at + (main ? 10 : 2), to), entry(4, sec, at + (main ? 14 : 6), to);
+            u32 at = body + i * 16, sec = main ? 0 : s_store[i].sec, to = main ? s_store[i].address : s_store[i].offset;
+            entry(6, sec, at + (main ? 2 : 6), to), entry(4, sec, at + (main ? 14 : 10), to);
         }
         section(DATA);
         for (u32 i = 0; i < s_links; i++)

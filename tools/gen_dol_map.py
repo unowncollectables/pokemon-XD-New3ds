@@ -49,6 +49,10 @@ if os.path.exists(config):
 # decomp keeps them as an array under this name.
 start, end = symbols["floordata"][0] + 4, symbols["pokemon_data_number"][0]
 symbols["relglobal_unk270"] = (start, end - start, "sbss")
+# Two more without a name, which no file of the game reads: a pair beside
+# table_res, and a word behind pokemon_data.
+symbols["relglobal_unk48"] = (symbols["table_res_number"][0] - 8, 8, "sbss")
+symbols["relglobal_unk1E74"] = (symbols["pokemon_data"][0] + 4, 4, "sbss")
 
 asked = set()
 for root, _, names in os.walk(o.source):

@@ -20,7 +20,10 @@ int mod_has_link(u32 offset);
 void mod_unlink(u32 offset); /* takes the last one for this place back */
 /* The start code stores the address of `offset` at console_address. */
 void mod_store(u32 console_address, u32 offset);
-/* Lays the file out in fresh memory (or in `reuse`) and returns it. */
+/* The same with the address of the start code itself. */
+void mod_store_code(u32 console_address);
+/* Lays the file out in fresh memory (or in `reuse`) and returns it. Without
+ * `bss` it has no zeroed section, like the modules on the disc. */
 u8* mod_finish(u8* reuse, u8** bss);
 u8* mod_data(u8* file); /* where offset 0 of the data went */
 u32 mod_file_size(void);

@@ -10,4 +10,8 @@ void xd_tables_store(u32 module, u32 address, void* variable, u32 value) {
     (void)module, (void)address;
     *(u32*)variable = value;
 }
+void xd_tables_store_code(u32 module, u32 address, void* variable) {
+    (void)variable;
+    xd_fatal("Module %u: %08X gets the address of code", module, address);
+}
 void xd_tables_linked(u8* file, u8* bss) { (void)file, (void)bss; }

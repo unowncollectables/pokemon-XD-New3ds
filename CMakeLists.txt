@@ -77,6 +77,7 @@ add_library(xd_system STATIC
   platform/n3ds/hooks/portxd_original.c
   platform/n3ds/os/gsthread.c
   platform/n3ds/os/os_misc.c
+  platform/n3ds/os/os_prolog.c
   platform/n3ds/os/os_rel.c
   platform/n3ds/os/os_time.c
   platform/n3ds/os/xd_ctx.S

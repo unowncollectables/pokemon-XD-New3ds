@@ -23,7 +23,7 @@ All paths are under `platform/n3ds/` unless they say otherwise.
 | `os/xd_sched.c`, `xd_ctx.S` | The game's one CPU: threads by GameCube rules, interrupts at safe points. |
 | `os/gsthread.c` | Coroutines for the game's own thread system. |
 | `os/os_time.c`, `os_misc.c`, `xd_mem.c` | Clock, alarms, text, reset, settings; heap area, low memory, locked cache. |
-| `os/os_rel.c` | Links the data of the disc's modules, and steps through their start code for the few stores it makes. |
+| `os/os_rel.c`, `os_prolog.c` | Links the data of the disc's modules, and carries out their start code for the few stores it makes. It knows the PowerPC's whole-number instructions. |
 | `tables/` | Converts the tables that those modules bring: [notes](tables.md). |
 | `os/ctr/` | The 3DS side with libctru, and the program's `main`. **Never run.** |
 | `vi/vi.c` | Refresh counting and frame pacing. |
@@ -46,9 +46,9 @@ clock only moves when somebody waits, with a made-up disc.
 
 | Test | What it runs | Result |
 |---|---|---|
-| `system` | the layer, 64-bit, with memory and overflow checkers | 80 of 80, 22,041 checks |
-| `system_other_processors` | the same, 64-bit optimised, and 32-bit optimised without a C library | 80 of 80 each |
-| | the layer compiled for the ARM11 with clang, nothing run | 21 files; 23 with `LIBCTRU` set to libctru's include folder, which adds `os/ctr/` |
+| `system` | the layer, 64-bit, with memory and overflow checkers | 94 of 94, 24,612 checks |
+| `system_other_processors` | the same, 64-bit optimised, and 32-bit optimised without a C library | 94 of 94 each |
+| | the layer compiled for the ARM11 with clang, nothing run | 26 files; more with `LIBCTRU` set to libctru's include folder, which adds `os/ctr/` |
 | `system_real_threads` | the hand-over between threads, with real ones, a real clock and real files | 4 of 4 |
 | `system_game_source` | the game's own code on this layer, 32-bit | 7 of 7, 170,503 checks |
 
@@ -114,12 +114,12 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 
 - Anything in `os/ctr/`: refresh timing, SD speed, sleep and HOME, restart, memory sizes. The New 3DS must give the program 40 MB of ordinary and 64 MB of linear memory.
 - The ARM stack switch on a 3DS. It ran in qemu, under all the tests of this layer (`arm11_tests`).
-- Reading the player's real disc files. Tests use made-up ones in the same formats.
+- Most of the player's real disc files. The first screen's pictures and the first package load in Azahar. Tests use made-up files in the same formats.
 - The real `main()` after its first graphics call. Its drawing and its picture loop run in [a test of their own](graphics-start.md).
 
 ## Next
 
-1. Get [the program with the game in it](game-program.md) past its start, in an emulator.
+1. Get [the program with the game in it](game-program.md) to its title, in an emulator.
 2. Check the address list that the build makes against the player's real `main.dol` and `common_rel`.
 3. A small program that starts the layer alone in an emulator: threads, file read, card, buttons,
    clock.
@@ -134,7 +134,7 @@ All code here was written for this port, and nothing was copied from the project
 file was compared with them, by machine with names ignored and by reading them side by side. What
 still matches is the declarations that the game needs to link and single common lines. Pieces that
 came out too close were written again: the checksum in `dol.c`, the message queues, the reader of
-the modules' start code in `os_rel.c`, the picture places in `card.c` and `stricmp`. The two
+the modules' start code, the picture places in `card.c` and `stricmp`. The two
 `fix_*.py` tools hold short pieces of the decomp's text, only to find the lines they change.
 
 | Our files | Read for facts |
@@ -142,7 +142,7 @@ the modules' start code in `os_rel.c`, the picture places in `card.c` and `stric
 | everything | Pokemon-XD-Decomp: every caller, and the SDK sources in it for exact behaviour |
 | `os/`, `vi/`, `dvd/`, `ar/`, `card/`, `pad/`, `hooks/` | Pokemon-XD-PC-Port: which hooks exist and what callers expect of them |
 | `os/ctr/`, `include/xd_host.h` | libctru's headers; PuebloCTR, for how a 3DS port divides this work |
-| `card/card_fs.c`, `dvd/xd_disc.c`, `dvd/dol.c`, `os/os_rel.c` | General knowledge of the card, disc, DOL and REL formats |
+| `card/card_fs.c`, `dvd/xd_disc.c`, `dvd/dol.c`, `os/os_rel.c`, `os/os_prolog.c` | General knowledge of the card, disc, DOL and REL formats, and of the PowerPC's instructions. What `tests/system/prolog_cases.h` expects of them was written down from qemu-ppc, by `make_prolog_cases.py` beside it |
 | `tools/gen_dol_map.py` | The layout of the decomp's `symbols.txt` and `config.yml` |
 | `tests/system/`, `tools/fix_*.py` | Pokemon-XD-Decomp |
 

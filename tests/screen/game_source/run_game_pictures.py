@@ -67,7 +67,7 @@ PLAIN = [*KIND, "-O2", "-g1", "-fno-pie"]
 LIB = os.path.join(LAYER, "gx", "library")
 IN = lambda *d: ["-I" + x for x in d]
 OURS = IN(*(os.path.join(LAYER, d) for d in ("include", "gx", "compat", "movie", "audio")),
-          *(os.path.join(TESTS, d) for d in ("system", "mock3ds", "geo", "textures", "materials", "screen")))
+          *(os.path.join(TESTS, d) for d in ("system", "mock3ds", "geo", "textures", "materials", "screen", "tables")))
 GAME = ["-w", "-fpermissive", "-fms-extensions", "-fno-strict-aliasing", "-fwrapv", "-std=gnu++20", "-fno-exceptions",
         "-DXD_PORT=1", "-DTARGET_PC=1", "-D_UINTPTR_T_DEFINED",
         *IN(os.path.join(LAYER, "include"), os.path.join(o.work, "changed-source", "include")),
@@ -84,7 +84,7 @@ for f in ("system/host_virtual.c", "system/fake_disc.c", "geo/pica_sim.cpp", "sc
 show_jobs = [(os.path.join(HERE, "game_pictures.cpp"), OURS), (os.path.join(HERE, "game_scene.cpp"), GAME)]
 cut = sound.index("--")
 SOUND = ["-w", "-fno-short-enums", *sound[:cut]]
-start_jobs = [(os.path.join(HERE, "game_start.cpp"), OURS), (os.path.join(LAYER, "audio", "xd_musyx.c"), SOUND),
+start_jobs = [(os.path.join(HERE, "game_start.cpp"), OURS), (os.path.join(TESTS, "tables", "module_maker.c"), OURS), (os.path.join(LAYER, "audio", "xd_musyx.c"), SOUND),
               *((f, SOUND) for f in sound[cut + 1:])]
 for f in sorted(glob.glob(os.path.join(library, "*.c"))):
     jobs.append((f, ["-w", "-fno-strict-aliasing", "-fwrapv", *IN(LIB, os.path.join(LAYER, "include"), os.path.join(o.decomp, "include")),

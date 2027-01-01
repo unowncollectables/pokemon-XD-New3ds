@@ -1,7 +1,14 @@
-/* The section table of a relocatable module, for os_rel.c and tables/xd_tables.c. */
+/* What os_rel.c, os_prolog.c and tables/xd_tables.c share about relocatable modules. */
 #ifndef XD_MODULE_H
 #define XD_MODULE_H
 #include "xd_internal.h"
+
+/* Something in the module that the port can't deal with. It goes into log.txt and the work
+ * goes on, so that one run shows everything that is wrong with a module; then
+ * xd_module_check() stops the game if there was anything. */
+void xd_module_problem(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+void xd_module_check(void);
+u32 xd_module_problems(void);
 
 static inline u32 xd_module_sections(const u8* file) { return xd_be32(file + 0x0C); }
 

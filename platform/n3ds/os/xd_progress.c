@@ -16,6 +16,7 @@ static void line(const char* kind, const char* text, const char* more) {
 }
 
 void xd_stage(const char* name) { line("start", name, ""); }
+void xd_progress_line(const char* kind, const char* text) { line(kind, text, ""); }
 
 void xd_progress_file(const char* path, int found) {
     static char last[48]; /* the game asks for a missing file again and again */

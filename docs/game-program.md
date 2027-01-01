@@ -5,9 +5,10 @@ the player's own checkout of the public decompilation. Nothing of the game is in
 program that comes out is for the person who built it alone.
 
 **State:** devkitARM (GCC 16.1.0) builds it. On Jan 1, 2027 it was started in the emulator Azahar, never on a 3DS.
-Without a disc it stops with its message, as it should. With the player's own disc the game's own `main` ran and
-crashed after 4.7 seconds, in its set-up of shadows, before any picture. [The cause is found and fixed](#the-first-crash),
-and not tried again yet. On a PC and a made-up disc, the same program now runs on to the game's first screen and past it.
+Without a disc it stops with its message, as it should. With the player's own disc it shows the game's first screen, the
+health warning, at up to 60 pictures a second, and goes on by itself after a minute. Then it stopped while it loaded the
+module with the game's tables, at an instruction it didn't know. [That is fixed](#the-second-stop) and not tried again yet.
+On a PC and a made-up disc the same program now runs on until the game wants its first movie.
 
 ## Building it
 
@@ -66,22 +67,28 @@ addresses. Stopping after the first line means odd addresses; no line at all mea
 ## How far it got
 
 With a disc, `log.txt` goes on with a line for every step of the game's own start, each written before the step
-begins. So the last `start:` line names the one it stopped in. Three more kinds of line come in between:
+begins. So the last `start:` line names the one it stopped in. More kinds of line come in between:
 
 ```
 start: 4.650 s, GSmodelInit
 disc: 7.213 s, gsfsys.toc
 start: 0.516 s, the first picture is shown
 time: 10 s, 598 refreshes, 571 pictures
+module: 65.902 s, 88, 6 sections, start code at 0000 of 08A0, 0 zeroed bytes
+module: 65.903 s, 88: 69 tables with 1000 rows are ready
+problem: Module 88: _prolog has the instruction EC21102A at 0008, which is not handled
+stop: 65.903 s, Module 88: _prolog has the instruction EC21102A at 0008, which is not handled
 ```
 
 `disc:` is a file the game asks for, and whether the disc has it. `time:` comes every 10 seconds for ten minutes, and shows
-that the game still makes pictures. The numbers here are only examples. The first picture is an empty one.
+that the game still makes pictures. `module:` is a module that gets linked, and what it brought. Before the game stops over one,
+`problem:` names each thing that is wrong with it, not only the first. `stop:` is the message on the lower screen. The numbers here are only examples. The first picture is an empty one.
 
 The steps in their order: memory, graphics, sound memory, then about 50 parts of the game from `GSthreadInit` to
 `GSthreadCreate`. From there its picture loop runs, and beside it the thread that goes through `menuNintendo`: after 2
 seconds the first screen, `menuNintendoWarning`, which goes away with a button or after a minute. Then it loads its first two
-packages of files and about 30 more parts start.
+packages of files and about 30 more parts start. While the second package loads, the console maker's logo fades in within
+half a second; it fades out again when the package is there.
 
 Where the game calls a function through a table that was filled at the start, its address is looked at first. A bad one
 stops with a message on the lower screen and in the log:
@@ -105,6 +112,18 @@ because no test ran the whole start. Now one does, with the 3DS's order. Another
 game's files with the GameCube's. It found two more that were wrong, each with four bytes too many
 in front: the camera's in `GScamera.cpp` and the fog's in `fog.cpp`. `tools/fix_32bit.py` corrects all four.
 
+## The second stop
+
+Modules on the disc are PowerPC programs. The port only needs the few stores that their start code, `_prolog`, makes, and
+used to know the seven instructions that an optimising compiler needs for that. The real one sets up a frame pointer first
+(`mr r31, r1`), as a compiler does that was not told to optimise. Now `platform/n3ds/os/os_prolog.c` knows the processor's
+whole-number instructions, with branches, calls inside the module, and its data. Instructions for fractions are not among them: no start
+code of a data module should need them, and if one does, the log lists them all.
+
+The same search found what would have stopped it next: three variables that modules may fill and nothing in the game reads,
+and two functions of the developers' debug menu, which are PowerPC code in the module. The menu stays closed; the game asks
+whether the functions are there before it calls them.
+
 ## What was checked
 
 | Test | What it does | Result |
@@ -112,11 +131,10 @@ in front: the camera's in `GScamera.cpp` and the fog's in `fog.cpp`. `tools/fix_
 | `n3ds_program_links` | builds the 3DS half of the root `CMakeLists.txt` with `arm-none-eabi-gcc` | every file compiles; no name is missing but 139 that libctru or citro3d declares, and none is there twice |
 | `arm11_tests` | the port's PC tests again as ARM11 code, in qemu-arm | 45 of 45 |
 | `arm11_pictures_game_source` | the game's start-up of its graphics, its layers and picture loop as ARM11 code, in qemu-arm, on the simulated 3DS | the same 30 pictures as on a PC, none of the 9 compared has a wrong pixel |
-
-| `start_game_source`, `arm11_start_game_source` | the game's own `main` on a made-up disc and the simulated 3DS, with its files linked in the 3DS program's order | every step comes in its order; the first screen shows its two made-up pictures in the right place; a button ends it; two packed files of 150,000 bytes load right; it stops where the game's own tables would come next |
+| `start_game_source`, `arm11_start_game_source` | the game's own `main` on a made-up disc and the simulated 3DS, with its files linked in the 3DS program's order | every step comes in its order; the first screen shows its two made-up pictures in the right place; a button ends it; two packed files of 150,000 bytes load right; a made-up module fills all 69 tables; the logo comes up; every later part starts; it ends where the first movie would play |
 | `structures_game_source` | every structure of the game's files against the GameCube's | 6126 in 516 files, none different but for those the script names with a reason |
 
-With the sizes as they were before, the last two fail: one with the message above, the other with the four files' names.
+With the sizes as they were before, the last two fail: one with the first crash's message, the other with the four files' names.
 
 The first needs `LIBCTRU` and `CITRO3D` set to the include folders of those two, the others `g++-arm-linux-gnueabihf` and
 `qemu-user`. The PC's tests of the [system layer](system.md), the [tables](tables.md), the [movies](movies.md) and the

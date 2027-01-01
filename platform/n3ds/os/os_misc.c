@@ -9,8 +9,7 @@ void xd_fatal(const char* fmt, ...) {
     va_start(args, fmt);
     vsnprintf(text, sizeof text, fmt, args);
     va_end(args);
-    xd_host_log(text);
-    xd_host_log("\n");
+    xd_progress_line("stop", text);
     xd_host_fatal(text);
 }
 

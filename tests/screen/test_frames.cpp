@@ -55,6 +55,7 @@ void GXFlush(void) {
 }
 // The system layer's needs from other parts.
 void xd_tables_store(unsigned, unsigned, void*, unsigned) {}
+void xd_tables_store_code(unsigned, unsigned, void*) {}
 void xd_tables_linked(uint8_t*, uint8_t*) {}
 void* t_alloc(size_t size, size_t align, int low) {
   static uintptr_t next = 0x20000000;

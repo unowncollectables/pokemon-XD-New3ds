@@ -14,7 +14,7 @@ module, and has not run on a 3DS or in an emulator. devkitARM builds it.
 On the 3DS the game's structures have the same sizes and gaps as on the console, so a table is
 converted where it lies. Nothing moves, and pointers from one table into another stay right.
 
-1. `os/os_rel.c` loads and links a module, and steps through its start code. That code stores the
+1. `os/os_rel.c` loads and links a module, and `os/os_prolog.c` carries out its start code. That code stores the
    place and the count of each table in variables of the main program.
 2. Each store goes to `xd_tables_store()`. The variable says which table it is. That is why it
    makes no difference where in the module a table lies, or which module brings it.
@@ -34,7 +34,8 @@ Before, the address list did not have them, and the first room would have stoppe
 
 ## When something is wrong
 
-The program stops and says which module, table and row. It never goes on with a guess. It checks:
+The program stops and says which module, table and row. It never goes on with a guess. `log.txt` gets a `problem:` line for
+everything that is wrong with a module, not only the first thing. It checks:
 
 - that every variable a module fills is a known one, and is filled once
 - that a table comes with its count, and a count with its table
@@ -177,7 +178,10 @@ knows of stops at once instead of reading numbers the wrong way round.
   `item_data_prime` hold addresses of functions; they are converted as numbers, and finding the
   matching function is up to the game's portable code.
 - **The developers' debug menu.** The start code of `common_rel` may store the addresses of its two
-  functions. If it does, the program stops and says so, and an answer has to be written.
+  functions. They are PowerPC code, so the two variables stay empty and the log says so. The game's
+  own code then takes the menu as not there.
+- **Three variables that nothing reads.** A pair beside `table_res` and one behind `pokemon_data` have
+  no name in the decomp, and no file of the game uses them. They stay empty too, with a line in the log.
 - **One past the end.** The game's own checks let the number equal to the count through for mail,
   battle kinds and battle types. It then reads what follows the table, as on the console.
   Only the counted rows are converted.
@@ -190,7 +194,7 @@ knows of stops at once instead of reading numbers the wrong way round.
 2. That no module fills a variable this list doesn't have. The program would stop and name it.
 3. That the address fields are the right ones. The place name in `floordata` is taken as a plain
    number. If the disc keeps an address there, the program stops at `floordata`.
-4. The debug menu's addresses, as above.
+4. Whether it fills the debug menu's variables and the three that nothing reads.
 5. That `esabadata` points only at the four wild Pokemon lists.
 
 ## Tests
@@ -199,7 +203,7 @@ knows of stops at once instead of reading numbers the wrong way round.
 
 | Test | What it does |
 | --- | --- |
-| `tables` | 24 tests on made-up modules, with memory checks. Good ones are compared field by field, damaged ones must stop with the right message. |
+| `tables` | 27 tests on made-up modules, with memory checks. Good ones are compared field by field, damaged ones must stop with the right message. |
 | `tables_other_processors` | The same as a 32-bit program, and the converter compiled for the 3DS's processor |
 | `tables_game_source` | With `XD_DECOMP`: compares the 69 layouts, then links the game's own files and lets them read converted tables (10 tests) |
 

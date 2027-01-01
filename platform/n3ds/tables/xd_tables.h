@@ -15,6 +15,8 @@ extern "C" {
 /* The module's start code stores `value` into a variable of the main program.
  * `address` is the variable's place on the console, only for messages. */
 void xd_tables_store(u32 module, u32 address, void* variable, u32 value);
+/* The same for the address of a function in the module. */
+void xd_tables_store_code(u32 module, u32 address, void* variable);
 
 /* The module at `file` is linked and has made all its stores. Tables that
  * those stores named are converted, or the program stops and says why. */

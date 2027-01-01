@@ -11,7 +11,8 @@
 #undef SINGLE
 #undef NO_READER
 u8 relglobal_unk270[0x1BFC];
-u32 unknown_variable;
+u32 unknown_variable, relglobal_unk48[2], relglobal_unk1E74;
+void *debugMenuDataGetPtr, *debugMenuDataGetNum;
 
 const TestTable test_tables[] = {
 #define TABLE(name, size, row) {#name, &name, &name##_number, row, size},
@@ -27,6 +28,8 @@ void* find_variable(u32 a, int is_store) {
     (void)is_store;
     if (a >= ROOM_LISTS && a < ROOM_LISTS + 0x1BFC) return relglobal_unk270 + (a - ROOM_LISTS);
     if (a == UNKNOWN) return &unknown_variable;
+    if (a == NOT_READ || a == NOT_READ + 4) return &relglobal_unk48[(a - NOT_READ) / 4];
+    if (a == DEBUG_MENU) return &debugMenuDataGetPtr;
     u32 i = (a - BASE) / 8;
     if (a < BASE || i >= sizeof test_tables / sizeof test_tables[0] - 1) return 0;
     return a & 4 ? (void*)test_tables[i].number : (void*)test_tables[i].rows;

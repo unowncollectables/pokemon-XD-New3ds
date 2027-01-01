@@ -121,6 +121,15 @@ static void unread_tables(void) {
     EQ(now(rows_at[t], 4), 0x5A5A5A5A);
 }
 
+/* A pair of variables that nothing reads, and the debug menu's code: the rest still loads. */
+static void left_alone(void) {
+    int t = one_table("menu_se", 2);
+    mod_store(NOT_READ, rows_at[t]), mod_store(NOT_READ + 4, number_at[t]), mod_store_code(DEBUG_MENU);
+    finish(NULL);
+    same_values(t);
+    CHECK(!debugMenuDataGetPtr);
+}
+
 static void shared_count(void) {
     int a = one_table("snd_test_se", 9), b = table_named("snd_test_env");
     rows_at[b] = mod_room(18, 4);
@@ -182,17 +191,22 @@ STOPS(wild_places, "row 4 of \"esabadata\" points at no wild Pokemon list",
 STOPS(wild_list, "\"esabapokemondata_E2_top\" does not lead to a list and its count",
       start(); add_wild(); u32 at = rows_at[table_named("esabapokemondata_E2_top")] + 4;
       mod_unlink(at); mod_link(at, rows_at[table_named("esabadata")]))
+STOPS(code_as_table, "stores the address of PowerPC code at 8000", start(); mod_store_code(rows_address(table_named("menu_se"))))
+/* One stop names how many things are wrong, and the log has each. */
+STOPS(two_problems, "fills the variable at 80006FF0, and no table is known there\n(the first of 3 problems",
+      int t = one_table("waza_data", 3); xd_put32(mod_at(number_at[t]), 100000); mod_store(UNKNOWN, 0);
+      mod_store(rows_address(table_named("mailData")), 0))
 STOPS(flag_words_too_long, "\"flag_level's words\" has 999 rows",
       start(); add_flag_levels(); u32 at = rows_at[table_named("flag_level")];
       xd_put32(mod_at(at), 999); mod_link_bss(at + 4, 0))
 
 const Test t_rel[] = {
     {"every_table", every_table}, {"moves_only", moves_only}, {"memory_used_again", memory_used_again},
-    {"unread_tables", unread_tables}, {"shared_count", shared_count}, {"flag_words", flag_words},
+    {"unread_tables", unread_tables}, {"shared_count", shared_count}, {"left_alone", left_alone}, {"flag_words", flag_words},
 #define S(fn) {#fn "_stops", fn##_stops}
     S(too_many_rows), S(negative_rows), S(overlap), S(runs_into_unread), S(no_count), S(only_count), S(count_elsewhere),
     S(address_on_number), S(address_half_in), S(plain_number_as_address), S(sound_in_use), S(sound_pointer_linked),
-    S(odd_place), S(unknown_variable), S(stored_twice), S(wild_places), S(wild_list), S(flag_words_too_long), TEST_LIST_END};
+    S(odd_place), S(unknown_variable), S(stored_twice), S(wild_places), S(wild_list), S(flag_words_too_long), S(two_problems), S(code_as_table), TEST_LIST_END};
 /* The system layer's runner has a slot for each of its own groups. */
 const Test t_sched[] = {TEST_LIST_END}, t_time[] = {TEST_LIST_END}, t_gsthread[] = {TEST_LIST_END},
            t_disc[] = {TEST_LIST_END}, t_io[] = {TEST_LIST_END}, t_card[] = {TEST_LIST_END}, t_card_save[] = {TEST_LIST_END};

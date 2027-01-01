@@ -158,7 +158,7 @@ The build also makes the libraries `xd_graphics` and, with `XD_DECOMP`, `xd_gx_l
 
 ## Still missing for the first picture of the game
 
-1. **The first start of [the 3DS program with the game in it](game-program.md).** devkitARM builds it. It has not been started yet.
+1. **[The 3DS program with the game in it](game-program.md), past its first screen.** That one shows in Azahar.
 2. **The first run with the player's own disc.** No real room, model or movie has gone through this.
 3. The functions named in [the list of what is missing](system-missing.md) that stop when reached.
 

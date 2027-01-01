@@ -5,8 +5,7 @@ each language. This part decodes both, turns the picture into a 3DS texture, and
 game's own movie player in charge of reading, timing and stopping.
 
 **State:** tested on a PC only, with movies the tests make themselves. No movie from the disc
-has been tried. Every file compiles for the 3DS's processor with GCC and libctru's headers, but
-nothing here has been built with devkitARM or run on a 3DS or in an emulator.
+has been tried. devkitARM builds it, but nothing here has run on a 3DS or in an emulator.
 
 ## What XD uses movies for
 

@@ -111,7 +111,7 @@ The game's tests of the system layer pass with this in place as well.
 4. **Time on a 3DS.** To find the newer slot the game reads 0x200 bytes of each; the port has to
    open the whole slot, 0x28000 bytes, each time. Not measured. The part takes 320 KB of memory
    while the game runs.
-5. **The 3DS compiler.** The files compile for its processor with clang, not yet with devkitARM.
+5. **The 3DS compiler.** The files compile for its processor with clang and with devkitARM. They have not run there.
 
 ## Differences from earlier notes
 

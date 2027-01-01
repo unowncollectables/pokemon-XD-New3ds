@@ -98,9 +98,7 @@ and points.
 
 ## Next, on the PC
 
-1. Put `geo.v.pica` through the installed picasso and fix what it rejects.
-2. Compile `geo_citro3d.cpp` with the installed devkitARM.
-3. Draw the test solids and a made-up skinned shape in Azahar and compare them with
+1. Draw the test solids and a made-up skinned shape in Azahar and compare them with
    the numbers here.
 
 ## Tests

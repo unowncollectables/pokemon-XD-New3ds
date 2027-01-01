@@ -16,17 +16,17 @@ don't open issues asking for game files, and don't attach any.
 
 | Folder | What it is for | State |
 | --- | --- | --- |
-| `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Not built for the 3DS yet |
-| `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Not built for the 3DS yet |
-| `platform/n3ds/gx/` | [Materials](docs/materials.md): color mixing, lighting, blending, fog and heat haze as 3DS settings | Tested on a PC. Heat haze is approximate, and highlights per pixel have no shader yet. Not built for the 3DS yet |
-| `platform/n3ds/gx/` | [Start-up and picture loop](docs/graphics-start.md): plays the game's drawing commands, joins the three parts above into draws, copies the screen, and shows the picture | Tested on a simulated 3DS with made-up scenes, drawn by the game's own drawing code too. Built with devkitARM once, and stopped in an emulator for want of stack; not tried again since that was fixed |
-| `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Not built for the 3DS yet |
+| `platform/n3ds/gx/` | [Textures](docs/texture-path.md): GameCube formats to 3DS ones, with a cache | Tested on a PC. Built with devkitARM, never run on a 3DS |
+| `platform/n3ds/gx/` | [Geometry](docs/geometry.md): the game's drawing commands to 3DS draw calls, with a vertex shader | Tested on a PC. Built with devkitARM, never run on a 3DS |
+| `platform/n3ds/gx/` | [Materials](docs/materials.md): color mixing, lighting, blending, fog and heat haze as 3DS settings | Tested on a PC. Heat haze is approximate, and highlights per pixel have no shader yet. Built with devkitARM. In an emulator 22 of 26 color set-ups came out right; the other 4 are fixed and not tried again |
+| `platform/n3ds/gx/` | [Start-up and picture loop](docs/graphics-start.md): plays the game's drawing commands, joins the three parts above into draws, copies the screen, and shows the picture | Tested on a simulated 3DS with made-up scenes, drawn by the game's own drawing code too. Built with devkitARM. In an emulator its test stopped at the first picture; not tried again since that was fixed |
+| `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Built with devkitARM, never run on a 3DS |
 | `platform/n3ds/` `os/`, `vi/`, `pad/`, `si/`, `dvd/`, `ar/`, `card/`, `hooks/` | [System layer](docs/system.md): threads, memory, time, screen timing, controls, disc files and memory cards, as the game expects them | Tested on a PC, with the game's own thread, file and save code too. Its 3DS side has never run |
 | `platform/n3ds/card/` | [Saves](docs/saves.md): keeps the game's save in the GameCube's byte order on the card, so that it also loads there and in Dolphin | Tested on a PC with made-up saves, read by the game's own save code. American version only. Never tried with a real save, a GameCube or Dolphin |
 | `platform/n3ds/tables/` | [Data tables](docs/tables.md): turns the game's Pokemon, move, item, battle, room and sound tables into the 3DS's byte order | Tested on a PC with made-up tables, read by the game's own code. Never tried with the real disc |
 | `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player, 3DS output, and the layer that puts the game's own sound library on top | Tested on a PC, with that library playing made-up sounds. Never heard on a 3DS |
-| `platform/n3ds/movie/` | [Movies](docs/movies.md): picture and sound decoder, on the extra core, the 3DS's color converter, and the drawing | Tested on a PC with made-up movies: under the game's own movie player, and drawn on a simulated 3DS screen. Not built for the 3DS yet |
-| `pokemon_xd` | [The 3DS program](docs/game-program.md): everything above linked with the game's source from the player's own checkout | Compiles and links with a general ARM compiler. Never built with devkitARM and never started |
+| `platform/n3ds/movie/` | [Movies](docs/movies.md): picture and sound decoder, on the extra core, the 3DS's color converter, and the drawing | Tested on a PC with made-up movies: under the game's own movie player, and drawn on a simulated 3DS screen. Built with devkitARM, never run on a 3DS |
+| `pokemon_xd` | [The 3DS program](docs/game-program.md): everything above linked with the game's source from the player's own checkout | Built with devkitARM. Never started |
 | `tools/xd_movie_check/` | PC program that reports on the movies in the player's own files | Tested on made-up files only |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
 | `tools/xd_saveconv.c` | PC program that shows and converts a save, and moves it onto or off a memory card file | Tested on made-up files only |
@@ -56,9 +56,8 @@ more tools, like an ARM compiler and qemu. What a run leaves out, it says at the
 On Windows with devkitPro's 3DS tools, `tools/build-3ds.ps1` builds the same tree for the
 3DS. The 3DS programs so far are two tests that check their own pixels: one of made-up colors, one of a made-up room.
 With `-Decomp` and the path of a checkout, it also builds [the program with the game in it](docs/game-program.md).
-On Dec 31, 2026 devkitARM built both tests once a missing include was added by hand, and both ran out of stack in the emulator Azahar
-before they showed anything. Both faults are fixed here and wait for the next try. The program with the game has only been
-compiled with a general ARM compiler, and has never been started.
+On Dec 31, 2026 devkitARM built all three. In the emulator Azahar the color test had 4 of its 26 set-ups wrong, and the room test
+stopped at its first picture. Both faults are fixed here and wait for the next try. The program with the game has never been started.
 
 ## Rules for this repository
 

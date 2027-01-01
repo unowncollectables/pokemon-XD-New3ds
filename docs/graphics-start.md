@@ -1,8 +1,9 @@
 # Graphics start-up and picture loop
 
-**State:** tested on a PC only, on a simulated 3DS, with made-up scenes. devkitARM has built
-it into `graphics_test`, which ran out of stack in an emulator before its first picture. That is fixed (see [Stacks](#stacks)) and
-hasn't been tried there again. Nothing here has run on a 3DS.
+**State:** tested on a simulated 3DS, with made-up scenes. devkitARM has built it into `graphics_test`, which
+has not shown a picture in an emulator yet: it stopped for want of stack first, and then at the first copy of the
+screen. Both are fixed (see [Stacks](#stacks) and [Addresses for the chip](#addresses-for-the-chip)) and the second fix hasn't
+been tried there. Nothing here has run on a 3DS.
 
 This part starts the 3DS's graphics when the game asks for them, plays the drawing commands the game has recorded,
 joins geometry, textures and materials into real draws, makes the game's copies of the screen, tells the
@@ -101,7 +102,8 @@ Materials that `mat_plan` can't do at all are left out and counted; the 960 made
 | `pictures_limits` | no memory, a full command list, too many copies, broken-off pictures | each left out and counted, and the next picture is right |
 | `pictures_materials_0` to `_7` | 960 made-up materials and the 26 fixed set-ups | all right but the 16 above |
 | `pictures_frames` | a made-up game with rings, break points, marks, a movie and a menu, on the system layer | 14 pictures, mean below 0.1 of 255 off |
-| `pictures_room_program` | the 3DS test program below, on the simulated 3DS | 12 of 12 pictures |
+| `pictures_room_program` | the 3DS test program below, on the simulated 3DS | 13 of 13 pictures |
+| `pictures_room_unsmoothed` | the same with textures left unsmoothed, as in Azahar's software renderer | 13 of 13 pictures |
 | `pictures_game_source` | **the game's own code**: `GSgfxInit`, its layers, 2D shapes, textures, a box from lists and tables, a copy of the screen, `tokenMark`, `GSgfxRender` | 30 pictures; of the 9 compared no pixel is more than 10 of 255 off |
 | `math_matrix` | the matrix functions against what they have to do | 4,273,035 checks |
 | `math_matrix_game_source` | and against the console library's own C versions | 1,504,820 numbers, all less than 0.0001 off |
@@ -127,18 +129,37 @@ working out a material alone took more. Now:
 - The test programs ask for 64 KB. `material_program` and `pictures_room_program` run them on 32 KB with nothing readable below it; as ARM
   code they take 5.8 KB and 17.7 KB, with the simulated 3DS on the same stack.
 
+## Addresses for the chip
+
+On Dec 31, 2026 `graphics_test` stopped in Azahar 2127.1.1 (software renderer) at its first picture. The log had an access to
+address 0. Two things were found by reading the emulator's source, and both are changed:
+
+- **A target without depth memory.** The textures that copies of the screen go into had none, so the chip was given address 0. Reading and
+  writing were off, so nothing should come of it, but 0 is no address. Now they name the frame buffer's depth memory and leave it alone.
+- **Textures from two kinds of memory in one draw.** Units 1 and 2 can't be switched off through citro3d, and every unit that is on fetches.
+  A copy reads the frame buffer in video memory while the other units still had textures in linear memory. That version of the
+  emulator remembers the last kind of memory without a lock between its threads, so looking up both kinds at once can send one of them
+  to a wrong place. This is most likely what ended the program. `Screen::leaveUnits` now gives unused units a small texture in the same kind
+  of memory as the one in use. A material of the game that really needs both kinds can still meet this. Azahar's own source has had a fix since
+  Dec 21, 2026, after 2127.1.1, and the OpenGL renderer doesn't work that way.
+
+The simulated 3DS now refuses a target without depth memory, a unit whose texture is gone, pictures for the screen outside linear memory and
+drawing past a target's edge, and it counts draws with both kinds of memory.
+
 ## On a 3DS
 
 `tools/build-3ds.ps1` makes `graphics_test.3dsx`. It draws the made-up room through the whole renderer, reads each
-picture back, compares it, and prints `GRAPHICS TEST PASS` or `FAIL` with the processor's time for each picture. It doesn't have the
+picture back, compares it, and prints `GRAPHICS TEST PASS` or `FAIL` with the processor's time for each picture. Every picture is judged, whatever became of the one before. The
+emulator's log has a line before each job for the chip, with the addresses as the chip gets them, and for a picture that is off where it is
+off and its worst pixel. Azahar's software renderer doesn't smooth textures; the first picture finds that out, and the rest
+are then compared with pictures that aren't smoothed either. It doesn't have the
 rings and interrupts in it, which come with the game.
 
 The build also makes the libraries `xd_graphics` and, with `XD_DECOMP`, `xd_gx_library`.
 
 ## Still missing for the first picture of the game
 
-1. **The first start of [the 3DS program with the game in it](game-program.md).** It links with a general ARM compiler, and
-   has not been built with devkitARM yet.
+1. **The first start of [the 3DS program with the game in it](game-program.md).** devkitARM builds it. It has not been started yet.
 2. **The first run with the player's own disc.** No real room, model or movie has gone through this.
 3. The functions named in [the list of what is missing](system-missing.md) that stop when reached.
 

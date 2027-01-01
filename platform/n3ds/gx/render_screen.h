@@ -52,6 +52,9 @@ class Screen {
 
   void beginFrame(uint32_t frame);
   void drawOnMain();
+  static bool inVideoMemory(const void* p) { const u32 a = osConvertVirtToPhys(p); return a >= 0x18000000u && a < 0x18600000u; }
+  // Gives the texture units from `first` on something harmless. `video`: the textures in use are in video memory.
+  void leaveUnits(int first, bool video);
   // It shares the depths, and holds what the last one to use it has left: the first
   // pass there covers all that is looked at later.
   void drawOnSecond();
@@ -82,6 +85,10 @@ class Screen {
     return nullptr;
   }
 
+  // For a test program's log: told of each job before the chip gets it, with its addresses.
+  std::function<void(const char* what, const void* from, const void* to, int w, int h)> tell;
+  void tellFrame() const { if (tell) tell("frame, color and depth", main_.data, depth_, kWidth, kHeight); }
+
   struct Stats {
     uint32_t copies = 0, copiesRefused = 0, copiesDropped = 0, reorders = 0, pictures = 0;
     uint32_t videoMemoryFull = 0;
@@ -110,13 +117,15 @@ class Screen {
   void rectangle(const Corner* c, int columns, int rows, const xdgeo::IntRect& on, const xdgeo::IntRect& part, float depth);
   void plain(const xdgeo::IntRect& part, const uint8_t color[4], uint8_t mask, bool depth, float z, bool mark);
   void present();
+  void bindPicture(const C3D_Tex& from, bool smooth);
 
   xdgeo::GeoCitro3d& gpu_;
   xdgeo::ScreenTarget target_;
   C3D_Tex main_ = {}, second_ = {};
   void* depth_ = nullptr;
   C3D_FrameBuf mainBuffer_ = {}, secondBuffer_ = {};
-  C3D_Tex bound_ = {};           // citro3d keeps a pointer to what was bound last
+  C3D_Tex bound_ = {};
+  C3D_Tex spare_[2] = {};        // see leaveUnits; in linear and in video memory
   std::vector<std::unique_ptr<Copy>> copies_;
   std::vector<C3D_Tex> dead_;    // replaced within a frame; freed once that is over
   std::vector<Picture> pictures_;

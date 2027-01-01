@@ -88,6 +88,7 @@ static void room() {
   const auto& n = c.r->stats;
   CHECK(!n.noPlan && !n.noState && !n.noTexture && !n.noMemory && !n.listFull, "nothing was left out");
   CHECK(c.r->front.stats.listHits > 0 && c.r->screen.stats.copies == 6, "lists are kept, and each frame had its copy");
+  CHECK(!chip::count.mixed, "no draw takes textures from both kinds of memory (see chip.h)");
   CHECK(polls >= 6, "the program looked after its system once a picture");
 }
 

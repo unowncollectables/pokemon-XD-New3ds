@@ -5,8 +5,9 @@ How much colour maths can Pokemon XD's materials ask for, how is it drawn on a
 heat-haze effects. Everything here comes from running or reading source. No disc
 was used, so "the code can build this" is known and "the game uses this" is not.
 
-**State:** tested on a PC. Not built with devkitARM, and never run in an emulator
-or on a 3DS.
+**State:** tested on a PC. devkitARM builds it. In the Azahar emulator the 26 fixed set-ups ran once, on Dec 31,
+2026: 22 came out right and 4 wrong. The cause is fixed (see [The first stage and the buffer](#the-first-stage-and-the-buffer)),
+and that hasn't run there yet. Never run on a 3DS.
 
 ## 1. How large materials get
 
@@ -63,7 +64,8 @@ that for the PICA.
 2. The two uses of vertex alpha are folded the same way:
    `alpha = (p0 + p1 A0)(q0 + q1 A1)`, which covers GX's `(1 - A1) A0`.
 3. What is left is placed on six stages by search, using the "previous buffer"
-   where a value has to wait, and constants wherever a stage has room.
+   where a value has to wait, and constants wherever a stage has room. The buffer's start
+   colour serves as one more constant, from the second stage on.
 4. If a highlight still needs a colour of its own there are three ways, chosen by
    hints from the caller:
    - one highlight colour (`spec_is_scalar`): its strength travels in vertex alpha;
@@ -96,8 +98,8 @@ Particles, layers, the library's presets, shadows and emboss have fixed stages i
 
 | Set-up | GX stages | PICA stages |
 |---|---|---|
-| Particles, kinds `80000480` and `80100480` | 3 | 2 |
-| Particles, kinds `00000400` (and `00000480`, the same set-up) and `00100480` | 1, 2 | 2 |
+| Particles, kinds `80000480` and `80100480` | 3 | 3 |
+| Particles, kinds `00000400` (and `00000480`, the same set-up) and `00100480` | 1, 2 | 2, 3 |
 | Other particle kinds | 1-2 | 1 |
 | Layers, modes 0 to 7 | 1-2 | 1, or 2 for modes 2 and 7 |
 | Presets, used twice in a row | 2 | 1-3 |
@@ -105,6 +107,18 @@ Particles, layers, the library's presets, shadows and emboss have fixed stages i
 | Emboss on a lit colour | 3 | 3 |
 
 The worst difference is 3 of 255. Emboss with heights further than half apart is up to 127 off.
+
+### The first stage and the buffer
+
+A PICA stage reads from the "previous buffer" what an earlier stage left there. What a stage
+writes, and the colour the buffer starts with, can be read one stage later. So the first stage finds
+nothing of ours in it: 0 in Azahar, and on a console we don't know.
+
+The plans used to put a second constant there for the first stage too, and our model of the PICA let
+them. Four of the 26 set-ups mix two constants by a texture in their first stage. On Dec 31, 2026 they came out up to 236
+of 255 off in Azahar's software renderer. With the model put right, the same four failed on a PC by the same
+numbers, and so did materials among the made-up ones. Now no plan reads the buffer in the first stage, and the simulated
+3DS complains if one does.
 
 **A cost to watch:** the constants are part of a plan. A particle whose colour changes needs a new
 plan, 2 to 5 microseconds each on this PC and unmeasured on a 3DS. If a scene has hundreds of
@@ -139,6 +153,9 @@ draws need the alpha, which costs little up to three textures; with four to eigh
 47% have no plan. For sets of more than 400,000 set-ups every third or fourth was
 planned.
 
+The table is from before the change in [The first stage and the buffer](#the-first-stage-and-the-buffer). The "plain" row
+was measured again after it and is the same; the others weren't.
+
 "Worst difference" leaves out the plans that finish a sum by blending. Those are
 flagged, and were checked in one direction only: never darker than the GameCube.
 How much brighter they come out where a highlight passes white was not measured.
@@ -146,7 +163,7 @@ How much brighter they come out where a highlight passes white was not measured.
 
 Errors come from the 3DS's 8-bit steps: GX keeps 10 bits and a sign between
 stages. In the pure stress test of random TEV programs (`mat_unit_test`, not real
-materials), 13 of 60,000 were off by more than 16 of 255, at most 44; all of them stack
+materials), 17 of 60,000 were off by more than 16 of 255, at most 71; those stack
 several times-four stages.
 
 What a plan can't promise is in its flags: a product or a clamp now done per
@@ -268,9 +285,7 @@ copy filter (a slight vertical blur) is left out.
 
 ## 6. Not verified
 
-- Nothing here has run on a 3DS or in an emulator, or been compiled with
-  devkitARM. `mat_citro3d.cpp` was compiled against our own stand-in headers only.
-  `mat_light.pica` has not been through picasso.
+- Nothing here has run on a 3DS. In an emulator only the 26 fixed set-ups have been tried.
 - The comparison is between our model of the TEV and our model of the PICA. Neither
   was checked against hardware. The PICA register values were checked against
   libctru's published list, the logic, blend and test numbers included.
@@ -294,6 +309,8 @@ copy filter (a slight vertical blur) is left out.
 | `mat_regs.*` | Reads the state back from the command stream | Decompilation: `GXTev.c`, `GXPixel.c`, `GXBump.c`, `gamecube.cpp`: bit positions |
 | `mat_citro3d.*` | The only part that touches the 3DS | citro3d's function names |
 
+For when a stage can read the buffer: Azahar's software renderer.
+
 All of it was written for this port. No line comes from any of these projects.
 
 ## 8. Tests
@@ -312,10 +329,8 @@ All of it was written for this port. No line comes from any of these projects.
 `tests/materials/n3ds/` is the same check as a 3DS program: it draws the 26 set-ups through
 `mat_citro3d`, reads its own pixels back and prints the largest difference of each, then PASS or
 FAIL (more than 6 of 255). `tools/build-3ds.ps1` builds it with the rest of the tree on
-Windows, into `build/n3ds/material_setups.3dsx`. In its first form, with the stage by stage version,
-it passed in the Azahar 2127.1.1 emulator with the OpenGL and the software renderer, emboss
-left out. In this form it was checked against the 3DS libraries' headers and run on a PC with a
-simulated screen (`material_program`), but not in the emulator yet.
+Windows, into `build/n3ds/material_setups.3dsx`. For a set-up that is off, the log (an emulator's, not the
+screen) also has the colours of its worst tile and the stages that drew it.
 
 The census program is built too. For the larger sets run
 `build/host/material_census SET WORKERS SAMPLES` with `one`, `two`, `three`,
@@ -326,9 +341,8 @@ altered copies go to the build folder only.
 
 ## 9. Next, on the PC
 
-1. Put the joined shader through picasso.
-2. Run `material_setups.3dsx` in Azahar. Then try there: two passes, highlight in alpha, the fog
+1. Run `material_setups.3dsx` in Azahar again. Then try there: two passes, highlight in alpha, the fog
    table with the w-buffer, one alpha test in two draws.
-3. Read the material flags of every model on the disc and run them through the
+2. Read the material flags of every model on the disc and run them through the
    census. That turns "possible" into "used" and shows whether the open cases
    matter.

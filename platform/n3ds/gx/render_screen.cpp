@@ -64,6 +64,7 @@ bool Screen::init(Fit fit) {
   C3D_FrameBufDepth(&mainBuffer_, depth_, GPU_RB_DEPTH24_STENCIL8);
   C3D_FrameBufTex(&secondBuffer_, &second_, GPU_TEXFACE_2D, 0);
   C3D_FrameBufDepth(&secondBuffer_, depth_, GPU_RB_DEPTH24_STENCIL8);
+  if (!C3D_TexInit(&spare_[0], 8, 8, GPU_L4) || !C3D_TexInitVRAM(&spare_[1], 8, 8, GPU_L4)) return false;
   blackPixels_ = static_cast<u8*>(linearMemAlign(kPictureBytes, 0x80));
   if (!blackPixels_) return false;
   memset(blackPixels_, 0, kPictureBytes);
@@ -81,10 +82,17 @@ void Screen::exit() {
   pictures_.clear();
   if (blackPixels_) linearFree(blackPixels_);
   if (depth_) vramFree(depth_);
-  C3D_TexDelete(&main_);
-  C3D_TexDelete(&second_);
+  for (C3D_Tex* t : {&main_, &second_, &spare_[0], &spare_[1]}) if (t->data) C3D_TexDelete(t);
   blackPixels_ = nullptr;
   depth_ = nullptr;
+}
+
+// A unit that is on fetches its texture for every pixel, whether a stage reads it or not,
+// and citro3d can only switch off unit 0. So the others get a small texture, in the same
+// kind of memory as the one that is used: Azahar's software renderer (up to 2127.1.1)
+// crashes when several of its threads look up both kinds at once.
+void Screen::leaveUnits(int first, bool video) {
+  for (int u = first; u < kTexUnits; u++) C3D_TexBind(u, u ? &spare_[video] : nullptr);
 }
 
 // ---- Rectangles ---------------------------------------------------------------
@@ -136,6 +144,7 @@ void Screen::plain(const IntRect& part, const uint8_t color[4], uint8_t mask, bo
   px.stencil = mark ? xdgx::MST_WRITE_REF : xdgx::MST_OFF;
   xdgx::mat_c3d_draw_state(pass, px, 0);
   xdgx::mat_c3d_fog(nullptr, xdgx::GxFog{}, xdgx::FOG_NORMAL);
+  leaveUnits(0, false);
   const Corner c[4] = {{-1, -1, -0.5f, 1, 0, 0}, {1, -1, -0.5f, 1, 0, 0}, {-1, 1, -0.5f, 1, 0, 0}, {1, 1, -0.5f, 1, 0, 0}};
   rectangle(c, 2, 2, {0, 0, kWidth, kHeight}, part, z);
 }
@@ -229,7 +238,10 @@ Screen::Copy* Screen::room(const void* key, int w, int h, int fromW, int fromH, 
   c->made = 0;
   c->buffer = {};
   C3D_FrameBufTex(&c->buffer, &c->tex, GPU_TEXFACE_2D, 0);
-  C3D_FrameBufDepth(&c->buffer, nullptr, GPU_RB_DEPTH24_STENCIL8);
+  // No depths are read or written here, but the chip is given an address all the same, and
+  // 0 is none. citro3d sends one only if there is a buffer, so there is one, left alone by the mask.
+  C3D_FrameBufDepth(&c->buffer, depth_, GPU_RB_DEPTH24_STENCIL8);
+  c->buffer.depthMask = 0;
   c->gpu.format = PicaFormat::RGBA8;
   c->gpu.width = uint16_t(tw); c->gpu.height = uint16_t(th);
   c->gpu.scaleS = sw / float(tw); c->gpu.scaleT = sh / float(th);
@@ -296,14 +308,16 @@ void pixelState(const xdgx::MatPass& p, uint8_t mask) {
   xdgx::mat_c3d_fog(nullptr, xdgx::GxFog{}, xdgx::FOG_NORMAL);
 }
 
-void bindPicture(C3D_Tex& keep, const C3D_Tex& from, bool smooth) {
+}  // namespace
+
+void Screen::bindPicture(const C3D_Tex& from, bool smooth) {
+  C3D_Tex& keep = bound_;  // citro3d keeps a pointer to what was bound last
   keep = from;
   keep.param = GPU_TEXTURE_MODE(GPU_TEX_2D) | GPU_TEXTURE_WRAP_S(GPU_CLAMP_TO_EDGE) | GPU_TEXTURE_WRAP_T(GPU_CLAMP_TO_EDGE) |
                GPU_TEXTURE_MAG_FILTER(smooth ? GPU_LINEAR : GPU_NEAREST) | GPU_TEXTURE_MIN_FILTER(smooth ? GPU_LINEAR : GPU_NEAREST);
   C3D_TexBind(0, &keep);
+  leaveUnits(1, true);
 }
-
-}  // namespace
 
 const GpuTexture* Screen::copyTexture(const CopyOrder& o, const void* key) {
   uint8_t rgb = kColor, alpha = kAlpha;
@@ -353,8 +367,9 @@ const GpuTexture* Screen::copyTexture(const CopyOrder& o, const void* key) {
                           (float(target_.height) - sy) / float(kWidth), (float(target_.width) - sx) / float(kHeight)};
   }
   const IntRect all = {0, 0, c->gpu.width, c->gpu.height};
+  if (tell) tell("copy", main_.data, c->tex.data, c->gpu.width, c->gpu.height);
   C3D_SetFrameBuf(&c->buffer);
-  bindPicture(bound_, main_, !exact);
+  bindPicture(main_, !exact);
   xdgx::MatPass pass = {};
   pickStages(rgb, alpha, pass);
   pixelState(pass, 15);
@@ -375,8 +390,9 @@ const GpuTexture* Screen::reordered(const GpuTexture* copy, uint8_t order) {
   if (c->made > from->made) return &c->gpu;
   static const Corner k[4] = {{-1, -1, -0.5f, 1, 0, 0}, {1, -1, -0.5f, 1, 1, 0}, {-1, 1, -0.5f, 1, 0, 1}, {1, 1, -0.5f, 1, 1, 1}};
   const IntRect all = {0, 0, c->gpu.width, c->gpu.height};
+  if (tell) tell("copy in another order", from->tex.data, c->tex.data, c->gpu.width, c->gpu.height);
   C3D_SetFrameBuf(&c->buffer);
-  bindPicture(bound_, from->tex, false);
+  bindPicture(from->tex, false);
   // A combiner stage hands one channel to all three colours, so each takes a draw of its own.
   const uint8_t ch[4] = {uint8_t(order & 3), uint8_t(order >> 2 & 3), uint8_t(order >> 4 & 3), uint8_t(order >> 6)};
   const bool one = ch[0] == ch[1] && ch[1] == ch[2];
@@ -412,8 +428,10 @@ bool Screen::sendPicture(const void* key) {
   }
   // First the drawing, then the way out of video memory: 240 of the 256 pixels of
   // each row, into rows without gaps.
+  const u8* from = static_cast<const u8*>(main_.data) + kFirstRow;
+  if (tell) tell("transfer", from, p->pixels, kShownWidth, kShownHeight);
   C3D_FrameSplit(GX_CMDLIST_FLUSH);
-  C3D_SyncDisplayTransfer(reinterpret_cast<u32*>(static_cast<u8*>(main_.data) + kFirstRow), GX_BUFFER_DIM(kWidth, kShownHeight),
+  C3D_SyncDisplayTransfer(reinterpret_cast<u32*>(const_cast<u8*>(from)), GX_BUFFER_DIM(kWidth, kShownHeight),
                           reinterpret_cast<u32*>(p->pixels), GX_BUFFER_DIM(kShownWidth, kShownHeight),
                           GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | kCropLines);
   stats.pictures++;
@@ -434,6 +452,7 @@ void Screen::present() {
   const u8* pixels = blackPixels_;
   if (!black_) for (const Picture& p : pictures_) if (p.key == shown_) pixels = p.pixels;
   if (!pixels) return;
+  if (tell) tell("show", pixels, pixels, kShownWidth, kShownHeight);
   swap_ ^= 1;
   // One picture for both eyes, from ordinary memory (bit 8), as libctru's gfx part sends them (bit 6).
   gspPresentBuffer(GFX_TOP, unsigned(swap_), pixels, pixels, u32(kShownWidth) * 3, u32(GSP_BGR8_OES) | 1u << 6 | 1u << 8);

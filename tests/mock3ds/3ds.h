@@ -61,6 +61,7 @@ int GSPGPU_FlushDataCache(const void* p, u32 n);
 // (tests/screen/chip.cpp).
 void* vramAlloc(size_t n);
 void vramFree(void* p);
+u32 osConvertVirtToPhys(const void* p);  // 0 for memory the graphics chip can't reach
 enum GSPGPU_Event { GSPGPU_EVENT_VBlank0 = 2, GSPGPU_EVENT_PPF = 4, GSPGPU_EVENT_P3D = 5 };
 typedef void (*ThreadFunc)(void*);
 void gspSetEventCallback(GSPGPU_Event id, ThreadFunc cb, void* data, bool oneShot);

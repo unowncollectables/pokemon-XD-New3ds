@@ -1,8 +1,7 @@
 /* xd_host.h on the 3DS, with libctru.
  *
- * NOT RUN YET. Written against libctru's headers and checked by a compiler, but
- * no 3DS program has been built from it and nothing here has run on a console
- * or in an emulator.
+ * NOT RUN YET. It builds with devkitARM, but nothing here has run on a console or
+ * in an emulator.
  *
  * Kernel threads besides the game's:
  *   refresh  counts screen refreshes; above the game's priority, core 0
@@ -10,6 +9,7 @@
 #include "xd_ctr.h"
 #include <3ds.h>
 #include <malloc.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <xd_host.h>
@@ -204,13 +204,19 @@ static u32 thread_id(void) {
 
 void xd_host_fatal(const char* text) {
     if (s_log) FSFILE_Flush(s_log);
-    /* The system's message window only opens from the main thread. Elsewhere the
-     * log has the text and the program is broken off. */
+    /* On the lower screen, and not in the system's own message window: Azahar closes
+     * that one unseen, so the program would seem to have crashed. Another thread than
+     * the main one can't wait for a button; the log has its text and it breaks off. */
     if (thread_id() == s_main_thread) {
-        static errorConf window;
-        errorInit(&window, ERROR_TEXT_WORD_WRAP, CFG_LANGUAGE_EN);
-        errorText(&window, text);
-        errorDisp(&window);
+        static PrintConsole lower; /* this may be running on a small stack */
+        consoleInit(GFX_BOTTOM, &lower);
+        consoleSetWindow(&lower, 1, 1, 38, 28);
+        printf("Pokemon XD had to stop.\n\n%s\n\nThe same is in log.txt on the SD card.\n\nSTART leaves.\n", text);
+        while (aptMainLoop()) {
+            gspWaitForVBlank();
+            hidScanInput();
+            if (hidKeysDown() & KEY_START) break;
+        }
         exit(1);
     }
     svcBreak(USERBREAK_PANIC);

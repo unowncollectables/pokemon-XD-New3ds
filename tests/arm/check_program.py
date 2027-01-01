@@ -4,7 +4,7 @@
     check_program.py BUILD_FOLDER [DECOMP]
 
 Runs the 3DS half of the root CMakeLists.txt with toolchain.cmake beside this
-file. Every file of the port has to compile, without a function that takes more than
+file. Every file of the port and its test programs has to compile, without a function that takes more than
 2 KB of stack, and with DECOMP every file of the game, and each program has to link but for names that libctru or citro3d declares.
 A name that is there twice is an error too: on a 3DS it would be one as well.
 LIBCTRU and CITRO3D in the environment are the include folders of those two.
@@ -42,12 +42,12 @@ if built.returncode:
     sys.exit((built.stdout + built.stderr)[-3000:])
 # Functions that take more than 2 KB of stack: the root CMakeLists.txt has the compiler tell.
 big = [line for line in built.stderr.splitlines() if "frame size" in line]
-print("\n".join(big) or "no function of the port takes more than 2 KB of stack")
-bad = 1 if big else 0
+bad = 0
 for program in programs:
     r = subprocess.run(["cmake", "--build", build, *jobs, "--target", program], capture_output=True, text=True,
                        env=dict(os.environ, LC_ALL="C"))
     text = r.stdout + r.stderr
+    big += [line for line in text.splitlines() if "frame size" in line]
     missing = set(re.findall(r"undefined reference to `([^']+)'", text))
     ours = sorted(missing - declared)
     twice = sorted(set(re.findall(r"multiple definition of `([^']+)'", text)))
@@ -58,4 +58,5 @@ for program in programs:
         print("  missing:", ", ".join(ours) or "none")
         print("  there twice:", ", ".join(twice) or "none")
         print("  errors:", "; ".join(others) or "none")
-sys.exit(bad)
+print("\n".join(sorted(set(big))) or "no function of the port or its test programs takes more than 2 KB of stack")
+sys.exit(1 if big else bad)

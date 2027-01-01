@@ -107,8 +107,10 @@ inline void pica_eval(const MatPass& p, const Inputs& in, uint8_t out[4]) {
   memcpy(src[PS_PRIMARY], prim, 4);
   if (p.uses_frag_spec) for (int i = 0; i < 3; i++) src[PS_FRAG_SECONDARY][i] = q8(in.chan[1][i] / 255.f * p.frag_spec_scale[i]);
   for (int u = 0; u < p.num_tex; u++) for (int i = 0; i < 4; i++) src[PS_TEX0 + u][i] = in.tex[p.tex[u].map][p.tex[u].swz[i]];
-  uint8_t buf[4], next[4], prev[4] = {0, 0, 0, 0};
-  memcpy(buf, p.buf_init, 4); memcpy(next, buf, 4);
+  // The buffer's start colour reaches the stages from the second one on. The first
+  // finds 0 there in Azahar; what a console gives it is not known.
+  uint8_t buf[4] = {0, 0, 0, 0}, next[4], prev[4] = {0, 0, 0, 0};
+  memcpy(next, p.buf_init, 4);
   for (int n = 0; n < p.num_stages; n++) {
     const PicaStage& s = p.stage[n];
     memcpy(src[PS_BUFFER], buf, 4); memcpy(src[PS_CONSTANT], s.konst, 4); memcpy(src[PS_PREVIOUS], prev, 4);
@@ -133,8 +135,8 @@ inline void pica_eval(const MatPass& p, const Inputs& in, uint8_t out[4]) {
     res[3] = uint8_t(clampi(pica_func(s.func_a, v[0], v[1], v[2]) << s.scale_a, 0, 255));
     memcpy(prev, res, 4);
     memcpy(buf, next, 4);                  // the buffer lags one stage behind
-    if (p.buf_update_rgb >> n & 1) memcpy(next, res, 3);
-    if (p.buf_update_a >> n & 1) next[3] = res[3];
+    if (n < 4 && (p.buf_update_rgb >> n & 1)) memcpy(next, res, 3);  // the last two can't keep anything
+    if (n < 4 && (p.buf_update_a >> n & 1)) next[3] = res[3];
   }
   memcpy(out, prev, 4);
 }

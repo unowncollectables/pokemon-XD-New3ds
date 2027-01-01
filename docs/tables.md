@@ -7,7 +7,7 @@ number wider than a byte would come out wrong. This part turns exactly those tab
 
 **State:** tested on a PC with made-up tables, and with the game's own functions reading them.
 The converter also compiles for the 3DS's processor with clang. It has never seen the real
-module, and has not been built with devkitARM or run on a 3DS or in an emulator.
+module, and has not run on a 3DS or in an emulator. devkitARM builds it.
 
 ## How it works
 

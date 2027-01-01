@@ -151,9 +151,9 @@ Nothing was copied. Facts, names, structure layouts and numbers only.
 
 ## Not verified
 
-- Nothing has been heard on a 3DS or in an emulator, and nothing was built with devkitARM. The
+- Nothing has been heard on a 3DS or in an emulator. devkitARM builds it. The
   3DS output was checked against libctru's headers and run against a stand-in for the chip.
 - No sound from the game was used. The stream header layout follows the game's code and has
   not been compared with a real file.
-- The library compiled for the 3DS. The build has it, but no 3DS compiler has tried it.
+- The library compiled for the 3DS. devkitARM builds it; it has not run there.
 - Real voice counts in battle, and so the real cost.

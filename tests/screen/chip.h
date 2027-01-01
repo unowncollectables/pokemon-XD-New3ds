@@ -32,7 +32,9 @@ std::vector<Pixel> texture(const C3D_Tex& t);
 
 extern float listUse;                       // what C3D_GetCmdBufUsage says
 extern size_t videoMemoryInUse;
-struct Count { long frames, draws, pixels, transfers, presents, splits; };
+extern bool filters;                        // off: textures unsmoothed, as in Azahar's software renderer
+// `mixed`: draws with textures from both kinds of memory at once.
+struct Count { long frames, draws, pixels, transfers, presents, splits, mixed; };
 extern Count count;
 // Called for each draw before its pixels, for looking at what went wrong.
 extern std::function<void(const sim::Draw&)> onDraw;

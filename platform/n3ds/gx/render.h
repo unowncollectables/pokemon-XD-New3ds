@@ -134,9 +134,9 @@ class Renderer final : public xdgeo::BatchConsumer, public XdGpReader {
   uint8_t projective_ = 0;
   C3D_Tex tex_[xdgeo::kTexUnits];
   bool texSet_[xdgeo::kTexUnits] = {};
-  bool empty_[xdgeo::kTexUnits] = {};
+  int left_ = xdgeo::kTexUnits;              // the units from here on have nothing to do,
+  bool leftVideo_ = false;                   // and what screen.leaveUnits gave them
   bool alphaIsRed_[xdgeo::kTexUnits] = {};
-  C3D_Tex nothing_ = {};                     // for units 1 and 2: citro3d can't leave them empty
   xdgx::MatLightLocs lightAt_;
   xdgx::MatLightUniforms lastLight_;
   bool lightSet_ = false;

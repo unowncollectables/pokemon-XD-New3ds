@@ -1,4 +1,4 @@
-/* Program entry on the 3DS. NOT RUN YET.
+/* Program entry on the 3DS. Built with devkitARM, NOT RUN YET.
  *
  * The game's main() is compiled as xd_game_main (-Dmain=xd_game_main for
  * game/main.cpp only). The graphics and sound parts set themselves up when the
@@ -38,6 +38,8 @@ int main(void) {
     xd_ctr_start(FOLDER);
     bool new3ds = false;
     APT_CheckNew3DS(&new3ds);
+    OSReport("start: %s 3DS, %u KB ordinary and %u KB linear memory, %u KB linear free\n", new3ds ? "New" : "old",
+             (unsigned)(envGetHeapSize() >> 10), (unsigned)(envGetLinearHeapSize() >> 10), (unsigned)(linearSpaceFree() >> 10));
     if (!new3ds) xd_fatal("This port needs a New 3DS");
     check_odd_addresses();
     xd_config config = {.save_dir = FOLDER "/save"};
@@ -53,7 +55,9 @@ int main(void) {
         config.game_dir = NULL, config.game_image = images[i];
         break;
     }
+    OSReport("start: odd addresses can be read; the disc is looked for in %s\n", config.game_image ? config.game_image : config.game_dir);
     xd_system_init(&config);
+    OSReport("start: the system part is ready, now the game's own main\n");
     /* Without one of them a movie still plays right, but slowly. */
     if (xd_movie_use_y2r()) OSReport("movie: no color converter, the processor does the colors\n");
     if (xd_movie_use_core2()) OSReport("movie: no thread on the extra core, the game's own does the pictures\n");

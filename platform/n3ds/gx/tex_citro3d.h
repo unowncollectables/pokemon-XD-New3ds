@@ -1,7 +1,7 @@
 // The thin 3DS end of the texture path: linear memory for the cache, and C3D_Tex objects from what it returns.
 // Everything else in the texture path is free of 3DS headers.
 //
-// STATUS: only type-checked on a PC against libctru's and citro3d's headers. Not yet built with devkitARM, not yet run.
+// STATUS: built with devkitARM, not yet run.
 #pragma once
 
 #include "tex_cache.h"

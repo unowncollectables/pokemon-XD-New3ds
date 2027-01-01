@@ -15,6 +15,7 @@ using sim::problem;
 namespace chip {
 
 float listUse = 0;
+bool filters = true;
 size_t videoMemoryInUse = 0;
 Count count;
 std::function<void(const sim::Draw&)> onDraw;
@@ -129,7 +130,7 @@ void sampleLevel(const C3D_Tex& t, const xd::tex::Bitmap& b, double s, double v,
     c[0] = p.r; c[1] = p.g; c[2] = p.b; c[3] = p.a;
   };
   s = std::clamp(s, -4096.0, 4096.0); v = std::clamp(v, -4096.0, 4096.0);
-  if (!smooth) { at(int(std::floor(s * b.w)), int(std::floor(v * b.h)), out); return; }
+  if (!smooth || !filters) { at(int(std::floor(s * b.w)), int(std::floor(v * b.h)), out); return; }
   const double x = s * b.w - 0.5, y = v * b.h - 0.5;
   const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
   for (int k = 0; k < 4; k++) out[k] = 0;
@@ -176,8 +177,9 @@ int combine(u32 f, int a, int b, int c) {
 int arguments(u32 f) { return f == 0 ? 1 : f == 4 || f >= 8 ? 3 : 2; }
 
 void stages(const Pixels& p, const u8 primary[4], const u8 tex[3][4], u8 out[4]) {
-  u8 previous[4] = {0, 0, 0, 0}, buffer[4], next[4];
-  for (int k = 0; k < 4; k++) buffer[k] = next[k] = u8(p.bufferColor >> 8 * k);
+  // The buffer's start colour can be read from the second stage on.
+  u8 previous[4] = {0, 0, 0, 0}, buffer[4] = {0, 0, 0, 0}, next[4];
+  for (int k = 0; k < 4; k++) next[k] = u8(p.bufferColor >> 8 * k);
   for (int i = 0; i < 6; i++) {
     const Stage& e = p.env[i];
     u8 constant[4];
@@ -186,7 +188,7 @@ void stages(const Pixels& p, const u8 primary[4], const u8 tex[3][4], u8 out[4])
       switch (s) {
         case 0: return primary;
         case 3: case 4: case 5: if (!p.texOn[s - 3]) problem("a stage reads a unit without a texture"); return tex[s - 3];
-        case 13: return buffer;
+        case 13: if (!i) problem("the first stage reads the buffer, which isn't filled yet"); return buffer;
         case 14: return constant;
         case 15: if (!i) problem("the first stage reads the one before it"); return previous;
       }
@@ -404,14 +406,28 @@ void drawNow(const Pixels& p, const sim::Draw& d) {
   static const void* last = nullptr;
   if (last != p.target.colorBuf) { decoded.clear(); last = p.target.colorBuf; }
   if (onDraw) onDraw(d);
-  Target t = {static_cast<u8*>(p.target.colorBuf), static_cast<u8*>(p.target.depthBuf), p.target.width, p.target.height};
+  // The chip gets the address of a depth buffer with every target, used or not, and an
+  // emulator looks for the memory behind it. So there has to be one; the mask says whether it is used.
+  if (!p.target.depthBuf) problem("a target without depth memory: the chip gets address 0");
+  else if (!inVram(p.target.depthBuf)) problem("depth memory that isn't video memory");
+  Target t = {static_cast<u8*>(p.target.colorBuf), p.target.depthMask ? static_cast<u8*>(p.target.depthBuf) : nullptr, p.target.width, p.target.height};
   const size_t bytes = size_t(t.w) * size_t(t.h) * 4;
+  {
+    const int x0 = std::max(d.vx, d.scissorOn ? d.sx0 : d.vx), x1 = std::min(d.vx + d.vw, d.scissorOn ? d.sx1 : d.vx + d.vw);
+    const int y0 = std::max(d.vy, d.scissorOn ? d.sy0 : d.vy), y1 = std::min(d.vy + d.vh, d.scissorOn ? d.sy1 : d.vy + d.vh);
+    if (x0 < x1 && y0 < y1 && (x0 < 0 || y0 < 0 || x1 > t.w || y1 > t.h)) problem("drawing may leave the target");  // the chip doesn't stop there
+  }
   if (!t.color || !inVram(t.color) || !memoryAt(t.color, bytes)) { problem("drawing without a target"); return; }
   if (t.depth && !memoryAt(t.depth, bytes)) return;
   if (p.target.colorFmt != GPU_RB_RGBA8 || (t.depth && p.target.depthFmt != GPU_RB_DEPTH24_STENCIL8)) { problem("a target format that isn't simulated"); return; }
   bool used[3] = {};
   for (const Stage& e : p.env) for (int h = 0; h < 2; h++) for (int j = 0; j < arguments(e.func[h]); j++) if (e.src[h][j] >= 3 && e.src[h][j] <= 5) used[e.src[h][j] - 3] = true;
   const Decoded* tex[3] = {};
+  // A unit that is on fetches its texture even if no stage reads it. Azahar's software renderer
+  // (2127.1.1) stops when one pixel takes textures from video memory and from linear memory.
+  bool from[2] = {};
+  for (int u = 0; u < 3; u++) if (p.texOn[u] && memoryAt(p.tex[u].data, p.tex[u].size)) from[inVram(p.tex[u].data)] = true;
+  count.mixed += from[0] && from[1];
   for (int u = 0; u < 3; u++) {
     if (!used[u] || !p.texOn[u]) continue;
     if (sameMemory(p.tex[u].data, p.tex[u].size, t.color, bytes)) problem("a texture is read while it is drawn into");
@@ -537,6 +553,11 @@ void* vramAlloc(size_t n) {
   videoMemoryInUse += n;
   return vram.data() + at;
 }
+u32 osConvertVirtToPhys(const void* p) {
+  if (inVram(p)) return 0x18000000u + u32(static_cast<const u8*>(p) - vram.data());
+  const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+  return a >= 0x30000000u && a < 0x40000000u ? u32(a - 0x10000000u) : 0;  // ordinary memory has none
+}
 void vramFree(void* p) {
   auto it = pieces.find(size_t(static_cast<u8*>(p) - vram.data()));
   if (it == pieces.end()) { problem("vramFree of something else"); return; }
@@ -544,16 +565,18 @@ void vramFree(void* p) {
   memset(vram.data() + it->first, 0x5A, it->second);
   pieces.erase(it);
 }
-bool C3D_TexInitVRAM(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR f) {
+static bool newTexture(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR f, bool video) {
   *t = {};
   t->size = xd::tex::picaLevelBytes(xd::tex::PicaFormat(f), w, h);
-  t->data = vramAlloc(t->size);
+  t->data = video ? vramAlloc(t->size) : linearMemAlign(t->size, 0x80);
   if (!t->data) return false;
   t->fmt = f;
   t->width = w;
   t->height = h;
   return true;
 }
+bool C3D_TexInit(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR f) { return newTexture(t, w, h, f, false); }
+bool C3D_TexInitVRAM(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR f) { return newTexture(t, w, h, f, true); }
 void C3D_TexDelete(C3D_Tex* t) {
   if (inFrame && !recording.empty()) {}  // the program's own business: the chip notices if it still needs it
   if (inVram(t->data)) vramFree(t->data); else linearFree(t->data);
@@ -598,6 +621,7 @@ void C3D_SyncDisplayTransfer(u32* in, u32 id, u32* out, u32 od, u32 flags) {
 void gspSetEventCallback(GSPGPU_Event id, ThreadFunc cb, void* data, bool once) { callbacks[id] = {cb, data, once}; }
 int gspPresentBuffer(unsigned screenId, unsigned, const void* a, const void* b, u32 stride, u32 mode) {
   if (screenId != GFX_TOP || a != b || (mode & 7) != GSP_BGR8_OES || !(mode & 0x40)) problem("a picture for the screen in a way that isn't simulated");
+  if (inVram(a) || !memoryAt(a, size_t(stride) * 400)) problem("a picture for the screen from memory that isn't there for it");
   shownNow.pixels = static_cast<const u8*>(a);
   shownNow.stride = stride;
   count.presents++;

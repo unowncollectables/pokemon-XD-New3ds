@@ -4,9 +4,8 @@ XD calls the GameCube's system library for memory, threads, time, screen timing,
 controllers and memory cards. This part answers those calls. Graphics, sound and matrix math
 belong to other parts and stop with their name until they are linked in.
 
-**State:** tested on a PC only. Every file compiles for the 3DS's processor with clang. Nothing
-here has been built with devkitARM or run on a 3DS or in an emulator, and `os/ctr/`, the side
-that talks to the 3DS, has never run at all.
+**State:** tested on a PC only. devkitARM builds it, but nothing here has run on a 3DS or in an
+emulator, and `os/ctr/`, the side that talks to the 3DS, has never run at all.
 
 More notes: [every call and who makes it](system-calls.md),
 [what is still missing](system-missing.md), [unaligned data](system-unaligned.md).
@@ -120,7 +119,7 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 
 ## Next
 
-1. Build [the program with the game in it](game-program.md) with devkitARM. With a general ARM compiler it links.
+1. Start [the program with the game in it](game-program.md), first without a disc, in an emulator.
 2. Check the address list that the build makes against the player's real `main.dol` and `common_rel`.
 3. A small program that starts the layer alone in an emulator: threads, file read, card, buttons,
    clock.

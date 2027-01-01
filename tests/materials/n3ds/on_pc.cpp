@@ -48,7 +48,7 @@ void C3D_FrameEnd(u8) { s_frames++; }
 void C3D_SyncDisplayTransfer(u32* from, u32, u32* to, u32, u32) { memcpy(to, from, 240 * 400 * 4); }
 static void Mtx_OrthoTilt(C3D_Mtx* m, float l, float r, float b, float t, float, float, bool) { *m = {l, r, b, t}; }
 static void C3D_FVUnifMtx4x4(GPU_SHADER_TYPE, int, const C3D_Mtx* m) { s_view = *m; }
-static bool C3D_TexInit(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR) { t->data = linearAlloc(size_t(w) * h * 4); return true; }
+bool C3D_TexInit(C3D_Tex* t, u16 w, u16 h, GPU_TEXCOLOR) { t->data = linearAlloc(size_t(w) * h * 4); return true; }
 static void C3D_TexFlush(C3D_Tex*) {}
 DVLB_s* DVLB_ParseFile(u32*, u32) { static DVLE_s part; static DVLB_s all = {&part}; return &all; }
 int shaderProgramInit(shaderProgram_s*) { return 0; }
@@ -120,5 +120,7 @@ int main(int argc, char**) {
   std::printf("%zu of %zu bytes of stack used\n", use.used, use.size);
   const bool pass = s_log.find("COLOR TEST PASS: 0 of 26 failed") != std::string::npos;
   const bool fail = s_log.find("COLOR TEST FAIL") != std::string::npos;
-  return s_spoil ? !fail : !pass;
+  const bool told = s_log.find(": drew ") != std::string::npos && s_log.find("  stage 0: rgb ") != std::string::npos;
+  if (std::getenv("XD_LOG")) std::printf("%s", s_log.c_str());
+  return s_spoil ? !fail || !told : !pass || told;
 }

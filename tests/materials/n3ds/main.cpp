@@ -4,7 +4,8 @@
 // Top screen: one block per set-up, two rows of tiles. The upper row goes through
 // mat_plan and mat_citro3d; the lower one is the colour a GameCube would give, by
 // our model of it. The rows should look the same. Bottom screen, and an emulator's
-// log: the largest difference of each set-up, 0 to 255, then PASS or FAIL.
+// log: the largest difference of each set-up, 0 to 255, then PASS or FAIL. For a set-up
+// that is off the log also has the worst tile: its colours and the stages that drew it.
 #include "../mat_sim.h"
 #include "../xd_setups.h"
 #include "mat_citro3d.h"
@@ -33,8 +34,10 @@ constexpr int PIXELS = 240 * 400;
 
 struct Vertex { float pos[3], color[4]; };
 struct Entry { const char* name; bool two_heights; MatGxState gx; int worst; };
+struct Worst { u32 want, got; Inputs in; MatPass pass; };  // the tile with the largest difference
 
 Entry s_entry[MOST];
+Worst s_worst[MOST];
 int s_count, s_refused;
 Inputs s_in[SAMPLES];
 MatPlan s_plan[MOST][SAMPLES];
@@ -131,7 +134,7 @@ bool compare(const u32* pixels) {
       plain_ok = apart(middle(), want) <= 1 && plain_ok;
       place(e, s, false, &x, &y);
       const int d = apart(middle(), want);
-      if (d > s_entry[e].worst) s_entry[e].worst = d;
+      if (d > s_entry[e].worst) { s_entry[e].worst = d; s_worst[e] = Worst{want, middle(), s_in[s], s_plan[e][s].pass[0]}; }
     }
   return plain_ok;
 }
@@ -139,6 +142,28 @@ bool compare(const u32* pixels) {
 void say(const char* text, const char* end) {
   printf("%s%s", text, end);
   svcOutputDebugString(text, s32(strlen(text)));
+}
+
+// What a set-up that is off did, so that it can be worked out without another run.
+void explain(const Entry& e, const Worst& w) {
+  char t[160];
+  const auto log = [&] { svcOutputDebugString(t, s32(strlen(t))); };
+  const auto word = [](const uint8_t c[4]) { return (unsigned long)pack(c); };
+  snprintf(t, sizeof t, "%s: drew %08lx instead of %08lx (red first, alpha last)", e.name, (unsigned long)w.got, (unsigned long)w.want);
+  log();
+  const MatPass& p = w.pass;
+  uint8_t lit[4];
+  vertex_eval(p.vtx, w.in, lit);
+  snprintf(t, sizeof t, "  vertex %08lx, %d textures: %08lx %08lx, buffer %08lx kept after stages %x %x", word(lit), p.num_tex,
+           word(w.in.tex[p.tex[0].map & 7]), word(w.in.tex[p.tex[1].map & 7]), word(p.buf_init), p.buf_update_rgb, p.buf_update_a);
+  log();
+  for (int i = 0; i < p.num_stages; i++) {
+    const PicaStage& s = p.stage[i];
+    snprintf(t, sizeof t, "  stage %d: rgb %d x%d of %d.%d %d.%d %d.%d, alpha %d x%d of %d.%d %d.%d %d.%d, constant %08lx", i,
+             s.func_rgb, 1 << s.scale_rgb, s.src_rgb[0], s.op_rgb[0], s.src_rgb[1], s.op_rgb[1], s.src_rgb[2], s.op_rgb[2],
+             s.func_a, 1 << s.scale_a, s.src_a[0], s.op_a[0], s.src_a[1], s.op_a[1], s.src_a[2], s.op_a[2], word(s.konst));
+    log();
+  }
 }
 
 void results(bool plain_ok) {
@@ -153,6 +178,7 @@ void results(bool plain_ok) {
   snprintf(text, sizeof text, "COLOR TEST %s: %d of %d failed", !plain_ok ? "INVALID" : failed ? "FAIL" : "PASS", failed, s_count + s_refused);
   printf("\n");
   say(text, "\nSTART leaves.\n");
+  for (int e = 0; e < s_count; e++) if (s_entry[e].worst > ALLOWED) explain(s_entry[e], s_worst[e]);
 }
 
 }  // namespace

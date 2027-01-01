@@ -96,15 +96,6 @@ bool Renderer::init(const void* shader, uint32_t bytes, const RenderConfig& conf
   setMemoryBase(uintptr_t(probe));
   linearFree(probe);
   if (!screen.init(config.fit)) return false;
-  void* white = linearMemAlign(8 * 8 / 2, 0x80);
-  if (!white) return false;
-  memset(white, 0xFF, 8 * 8 / 2);
-  GSPGPU_FlushDataCache(white, 8 * 8 / 2);
-  GpuTexture small;
-  small.format = PicaFormat::L4;
-  small.width = small.height = 8;
-  small.texels = white;
-  toC3DTex(small, PicaSampler(), nothing_);
   config_.textures.alphaFromRed = true;  // looked after in draw()
   screen.onDrop = [this](const void* key) { textures->setCopy(key, 0, 0, 0, nullptr); };
   textures = std::make_unique<TextureCache>(memory_, config_.textures);
@@ -124,7 +115,6 @@ void Renderer::exit() {
   textures.reset();
   screen.exit();
   gpu.exit();
-  linearFree(nothing_.data);
 }
 
 void Renderer::memoryChanged(const void* p, size_t n) {
@@ -134,7 +124,8 @@ void Renderer::memoryChanged(const void* p, size_t n) {
 }
 
 void Renderer::forgetState() {
-  for (int u = 0; u < kTexUnits; u++) texSet_[u] = empty_[u] = false;
+  for (int u = 0; u < kTexUnits; u++) texSet_[u] = false;
+  left_ = kTexUnits;
   lightSet_ = false;
 }
 
@@ -159,6 +150,7 @@ void Renderer::submit(const CopyOrder* picture) {
   const bool sent = picture && screen.sendPicture(textureAddress(picture->address));
   if (picture && !sent) stats.noMemory++;
   if (sent) s_sent++;
+  screen.tellFrame();
   C3D_FrameEnd(GX_CMDLIST_FLUSH);  // everything else that the chip reads has been flushed where it was made
   open_ = false;
   front.endFrame();
@@ -235,6 +227,7 @@ void Renderer::onXf(uint16_t addr, int words) {
 void Renderer::onPort(uint8_t kind, const uint32_t v[3]) {
   if (kind != XD_PORT_MOVIE || !movie) return;
   openFrame(true);
+  screen.leaveUnits(1, false);
   const void* texels = movie(v[0]);
   if (texels) keepForFrame(texels);
   forgetState();
@@ -450,7 +443,11 @@ void Renderer::beginRun(const GpuState& st, const Mesh& m, const SubMesh& s) {
   stats.draws++;
   stats.planFlags |= r.plan.flags;
   stats.stateFlags |= r.list.flags;
-  for (int i = 0; i < r.list.num; i++) if (r.list.draw[i].px.stencil != MST_OFF) { mark_ = screen.freshMark(); break; }
+  for (int i = 0; i < r.list.num; i++) if (r.list.draw[i].px.stencil != MST_OFF) {
+    mark_ = screen.freshMark();
+    if (mark_ == 1) forgetState();  // it may have had to start over, with a draw of its own
+    break;
+  }
 }
 
 void Renderer::bindUnits(const GpuState& st, UnitBinding units[kTexUnits]) {
@@ -562,15 +559,14 @@ bool Renderer::draw(const GpuState& st, const DrawBatch& given, int) {
         mat_c3d_draw_state(p, d.px, mark_);
       }
     }
-    for (int u = 0; u < kTexUnits; u++) {
-      if (u >= units) {
-        if (empty_[u]) continue;
-        C3D_TexBind(u, u ? &nothing_ : nullptr);
-        empty_[u] = true;
-        texSet_[u] = false;
-        continue;
-      }
-      empty_[u] = false;
+    const bool video = units && Screen::inVideoMemory(tex_[0].data);
+    if (left_ != units || leftVideo_ != video) {
+      screen.leaveUnits(units, video);
+      for (int u = units; u < kTexUnits; u++) texSet_[u] = false;
+      left_ = units;
+      leftVideo_ = video;
+    }
+    for (int u = 0; u < units; u++) {
       const bool divide = u == 0 && GeoCitro3d::wantsProjection(*b);
       const uint32_t kind = GPU_TEXTURE_MODE(divide ? GPU_TEX_PROJECTION : GPU_TEX_2D);
       if (texSet_[u] && (tex_[u].param & GPU_TEXTURE_MODE(7)) == kind) continue;

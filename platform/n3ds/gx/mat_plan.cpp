@@ -662,7 +662,8 @@ struct Sched {
   uint8_t unit_of[16];
   enum { NONE = -1, INIT = -2 };
   struct State {
-    int8_t prev[2] = {NONE, NONE}, buf[2] = {INIT, INIT}, next[2] = {INIT, INIT};
+    // What a stage writes, or the start colour, can be read from the buffer one stage later.
+    int8_t prev[2] = {NONE, NONE}, buf[2] = {NONE, NONE}, next[2] = {INIT, INIT};
     uint16_t done[2] = {0, 0};
     int16_t init_rgb = -1, init_a = -1;       // constant bound to the buffer's start value
   };

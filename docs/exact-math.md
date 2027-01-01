@@ -120,5 +120,4 @@ Nothing was copied. Facts, names and numbers only.
 
 ## Not verified
 
-No run on ARM hardware or an emulator, no build with devkitARM, and no run of the whole game
-in either mode.
+No run on ARM hardware or in a 3DS emulator, and no run of the whole game in either mode.

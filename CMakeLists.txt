@@ -420,6 +420,7 @@ add_test(NAME pictures_frames COMMAND test_frames ${XD_JOINED_SHADER})
 add_executable(test_room_program tests/screen/n3ds/on_pc.cpp)
 target_link_libraries(test_room_program PRIVATE simulated_3ds)
 add_test(NAME pictures_room_program COMMAND test_room_program ${XD_JOINED_SHADER})
+add_test(NAME pictures_room_unsmoothed COMMAND test_room_program ${XD_JOINED_SHADER} unsmoothed)
 
 # Exact and fast math
 add_executable(test_fused tests/math/test_fused.cpp)

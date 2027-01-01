@@ -26,6 +26,9 @@ using xd::tex::Bitmap;
 using xd::tex::GxFormat;
 using xd::tex::Rgba;
 
+// Off: every texture unsmoothed, to compare with a 3DS emulator that doesn't smooth them either.
+inline bool smoothing = true;
+
 constexpr int kW = 320, kH = 240;  // the picture on the 3DS; each pixel stands for 2 by 2 of the game's
 
 struct Texture {
@@ -355,7 +358,7 @@ class Painter {
     };
     const int w = int(t.seen.w), h = int(t.seen.h);
     const auto at = [&](int x, int y) { return t.seen.at(uint32_t(wrap(x, w, t.wrapS)), uint32_t(wrap(y, h, t.wrapT))); };
-    if (!t.smooth) return at(int(std::floor(s * w)), int(std::floor(v * h)));
+    if (!t.smooth || !smoothing) return at(int(std::floor(s * w)), int(std::floor(v * h)));
     const double x = s * w - 0.5, y = v * h - 0.5;
     const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
     double o[4] = {};
@@ -441,7 +444,12 @@ class Painter {
       if (t.map == 0xFF) continue;
       const int c = t.coord & 1;
       const double tq = at([&](const Seen& s) { return s.tex[c][2]; });
-      const Rgba p = sample(*k.map[t.map], at([&](const Seen& s) { return s.tex[c][0]; }) / tq, at([&](const Seen& s) { return s.tex[c][1]; }) / tq);
+      const double ts = at([&](const Seen& s) { return s.tex[c][0]; }) / tq, tt = at([&](const Seen& s) { return s.tex[c][1]; }) / tq;
+      const Texture& map = *k.map[t.map];
+      const Rgba p = sample(map, ts, tt);
+      // Without smoothing a place right between two texels may give either.
+      const auto between = [](double v) { return std::fabs(v - std::round(v)) < 0.02; };
+      if (map.smooth && !smoothing && (between(ts * map.seen.w) || between(tt * map.seen.h))) unsure[size_t(y * kW + x)] = true;
       const uint8_t v[4] = {p.r, p.g, p.b, p.a};
       t.map = uint8_t(i);
       memcpy(in.tex[i], v, 4);

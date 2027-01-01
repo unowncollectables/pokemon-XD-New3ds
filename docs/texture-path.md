@@ -5,7 +5,7 @@ runs, through a cache that notices changed textures and palettes, and ahead of t
 on their own files. All code here was written for this port. No game data is included, and none was used: every test
 picture is computed.
 
-**State:** tested on a PC. Not built with devkitARM, not run on a 3DS or in an emulator, never tried on real XD files.
+**State:** tested on a PC. Built with devkitARM, not run on a 3DS or in an emulator, never tried on real XD files.
 [Not verified](#not-verified) lists what that leaves open.
 
 Numbers are from `bench_textures` and the tests, on computed pictures (Dec 31, 2026). Line numbers are the XD decomp's at

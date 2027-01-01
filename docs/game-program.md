@@ -4,7 +4,7 @@
 the player's own checkout of the public decompilation. Nothing of the game is in this repository, and the
 program that comes out is for the person who built it alone.
 
-**State:** written and checked with a general ARM compiler. **It was never built with devkitARM, and never started** on
+**State:** devkitARM (GCC 16.1.0) built it on Dec 31, 2026, without an error. **It was never started** on
 a 3DS or in an emulator. The first start will very likely stop somewhere; it is made to say where.
 
 ## Building it
@@ -40,7 +40,26 @@ On the SD card, in `/3ds/pokemon-xd/`, one of these, made by the player from the
 - `game/`, the disc as Dolphin's "Extract Entire Disc" writes it (`sys/` and `files/`)
 - `game.iso`, `game.gcm` or `game.ciso`, one image file
 
-Only the American version works. It writes `log.txt` and the folder `save/` there. Without a disc it stops with a message.
+Only the American version works. It writes `log.txt` and the folder `save/` there.
+
+Without any of them it stops before it touches the graphics. The lower screen then says
+
+```
+Pokemon XD had to stop.
+
+/3ds/pokemon-xd/game/sys/boot.bin is missing. The game folder needs the sys and files folders of an extracted disc
+```
+
+and START leaves. `log.txt`, and an emulator's log, should have these lines, with the real numbers of memory:
+
+```
+start: New 3DS, ... KB ordinary and ... KB linear memory, ... KB linear free
+start: odd addresses can be read; the disc is looked for in /3ds/pokemon-xd/game
+/3ds/pokemon-xd/game/sys/boot.bin is missing. The game folder needs the sys and files folders of an extracted disc
+```
+
+So a start without a disc already shows that the program loads, gets its memory, runs its helper threads and reads odd
+addresses. Stopping after the first line means odd addresses; no line at all means it got no memory or no SD card.
 
 ## What was checked
 
@@ -60,10 +79,8 @@ empty memory. That file could not run: it had no shaders and no 3DS start-up cod
 
 ## Not known
 
-- **devkitARM** is a newer GCC with its own C library. It can complain about things this one didn't.
 - **Memory.** The program asks for 40 MB of ordinary and 64 MB of linear memory. A 3DS gives a `.3dsx` only what the
   program it was started from may use, and an emulator goes by its settings. If that is too little, it stops before its first line.
-- **Shaders.** The real shader compiler, picasso, hasn't seen them.
 - **Odd addresses.** qemu lets more of them pass than a 3DS might.
 - **Everything after the first picture**: no real room, model, sound or movie has gone through it.
 - **Speed.**

@@ -25,7 +25,7 @@ inline void see(painter::Texture& t) {
   i.tlutFormat = t.tlutFormat;
   xd::tex::gxDecode(i, 0, t.seen);
 }
-inline painter::Texture makeTexture(const xd::tex::Bitmap& b, xd::tex::GxFormat f, int wrap = 1) {
+__attribute__((noinline)) inline painter::Texture makeTexture(const xd::tex::Bitmap& b, xd::tex::GxFormat f, int wrap = 1) {
   painter::Texture t;
   t.w = int(b.w);
   t.h = int(b.h);
@@ -94,81 +94,108 @@ struct Room {
     for (painter::Texture* q : {&floor, &skin, &fence, &icon, &text, &glow}) { linearFree(const_cast<uint8_t*>(q->at)); if (q->tlut) linearFree(const_cast<uint8_t*>(q->tlut)); }
   }
 
-  // Leaves the commands in p.out and the GameCube's picture in p.color.
+  // Leaves the commands in p.out and the GameCube's picture in p.color. In pieces, each with its
+  // Look gone before the next: they are large for a 3DS's stack.
   void frame(int f) {
-    const double t = f * 0.35;
-    if (f == 3) {
-      // The game writes another line of text over the old one.
-      const auto again = xd::tex::gen::gxEncode(xd::tex::gen::text(64, 32, 31), GxFormat::I4);
-      memcpy(const_cast<uint8_t*>(text.at), again.data(), again.size());
-      see(text);
-      written(text.at, again.size());
-    }
-    const auto scene = [&](bool all) {
-      p.perspective(0.9, 4.0 / 3, 0.5, 80);
-      Look ground;
-      ground.stages("0tr0/000r0");
-      ground.map[0] = &floor;
-      ground.fog = {xdgx::GF_LINEAR, 6, 34, {40, 60, 110, 0}};
-      p.place(0, -1.6, -20, 0, -M_PI / 2);
-      p.draw(big, ground);
-      Look body;
-      body.channels = 2;
-      lamp(body.light);
-      body.stages("0tr0/000r0 r00p/000ps");
-      body.map[0] = &skin;
-      body.cull = 1;
-      p.place(std::sin(t) * 1.6, 0.2, -6 + std::cos(t), t);
-      p.draw(sphere, body);
-      if (!all) return;
-      Look hedge;
-      hedge.stages("0tr0/0tr00");
-      hedge.map[0] = &fence;
-      hedge.px.ac0 = xdgx::GC_GREATER; hedge.px.ref0 = 127; hedge.px.ac_op = xdgx::GAO_AND;
-      p.place(-2.2, -0.6, -5 + 0.3 * f, 0.5);
-      p.draw(wall, hedge);
-    };
+    if (f == 3) write();
     // The room once small, kept as a texture, and cleared away again.
     p.view.vw = 256; p.view.vh = 192;
-    scene(false);
+    solids(f);
     p.copy({0, 0, 256, 192, true, true, 4, false, captured, {sky[0], sky[1], sky[2], sky[3]}}, &mirror);
     p.view.vw = 640; p.view.vh = 480;
-    scene(true);
-    Look screen;
-    screen.stages("0tk0/000k0");
-    screen.map[0] = &mirror;
-    const uint8_t dim[4] = {220, 255, 230, 255};
-    memcpy(screen.tev.kcolor[0], dim, 4);
-    p.place(1.9, 0.5, -5.2, -0.4);
-    p.draw(pane, screen);
-    Look shine;
-    shine.stages("0tr0/0tr00");
-    shine.map[0] = &glow;
-    shine.px.blend_type = xdgx::GBT_BLEND;
-    shine.px.src = xdgx::GBF_SRC_ALPHA; shine.px.dst = xdgx::GBF_ONE;
-    shine.px.z_write = false;
-    p.place(-0.6, 0.9, -4.5);
-    p.draw(pane, shine);
-    // The flat layer, as menus are drawn.
-    p.flat();
-    Look flat;
-    flat.px.z_test = flat.px.z_write = false;
-    flat.px.blend_type = xdgx::GBT_BLEND;
-    flat.px.src = xdgx::GBF_SRC_ALPHA; flat.px.dst = xdgx::GBF_INV_SRC_ALPHA;
-    Look label = flat;
-    label.stages("k00z/0tk00");
-    for (int i = 0; i < 4; i++) label.tev.stage[0].c.in[i] = i == 3 ? MGX_CC_KONST : MGX_CC_ZERO;
-    const uint8_t ink[4] = {250, 240, 90, 230};
-    memcpy(label.tev.kcolor[0], ink, 4);
-    label.map[0] = &text;
-    p.place(150, 60, -50);
-    p.draw(painter::quad(256, 128), label);
-    Look badge = flat;
-    badge.stages("000t/000t0");
-    badge.map[0] = &icon;
-    p.place(560 - 20 * f, 420, -50);
-    p.draw(painter::quad(96, 96), badge);
+    solids(f);
+    hedge(f);
+    screen();
+    shine();
+    p.flat();  // as menus are drawn
+    label();
+    badge(f);
   }
+
+ private:
+#define PIECE __attribute__((noinline)) void
+  // The game writes another line of text over the old one.
+  PIECE write() {
+    const auto again = xd::tex::gen::gxEncode(xd::tex::gen::text(64, 32, 31), GxFormat::I4);
+    memcpy(const_cast<uint8_t*>(text.at), again.data(), again.size());
+    see(text);
+    written(text.at, again.size());
+  }
+  PIECE solids(int f) {
+    p.perspective(0.9, 4.0 / 3, 0.5, 80);
+    ground();
+    body(f * 0.35);
+  }
+  PIECE ground() {
+    Look k;
+    k.stages("0tr0/000r0");
+    k.map[0] = &floor;
+    k.fog = {xdgx::GF_LINEAR, 6, 34, {40, 60, 110, 0}};
+    p.place(0, -1.6, -20, 0, -M_PI / 2);
+    p.draw(big, k);
+  }
+  PIECE body(double t) {
+    Look k;
+    k.channels = 2;
+    lamp(k.light);
+    k.stages("0tr0/000r0 r00p/000ps");
+    k.map[0] = &skin;
+    k.cull = 1;
+    p.place(std::sin(t) * 1.6, 0.2, -6 + std::cos(t), t);
+    p.draw(sphere, k);
+  }
+  PIECE hedge(int f) {
+    Look k;
+    k.stages("0tr0/0tr00");
+    k.map[0] = &fence;
+    k.px.ac0 = xdgx::GC_GREATER; k.px.ref0 = 127; k.px.ac_op = xdgx::GAO_AND;
+    p.place(-2.2, -0.6, -5 + 0.3 * f, 0.5);
+    p.draw(wall, k);
+  }
+  PIECE screen() {
+    Look k;
+    k.stages("0tk0/000k0");
+    k.map[0] = &mirror;
+    const uint8_t dim[4] = {220, 255, 230, 255};
+    memcpy(k.tev.kcolor[0], dim, 4);
+    p.place(1.9, 0.5, -5.2, -0.4);
+    p.draw(pane, k);
+  }
+  PIECE shine() {
+    Look k;
+    k.stages("0tr0/0tr00");
+    k.map[0] = &glow;
+    k.px.blend_type = xdgx::GBT_BLEND;
+    k.px.src = xdgx::GBF_SRC_ALPHA; k.px.dst = xdgx::GBF_ONE;
+    k.px.z_write = false;
+    p.place(-0.6, 0.9, -4.5);
+    p.draw(pane, k);
+  }
+  static void over(Look& k) {
+    k.px.z_test = k.px.z_write = false;
+    k.px.blend_type = xdgx::GBT_BLEND;
+    k.px.src = xdgx::GBF_SRC_ALPHA; k.px.dst = xdgx::GBF_INV_SRC_ALPHA;
+  }
+  PIECE label() {
+    Look k;
+    over(k);
+    k.stages("k00z/0tk00");
+    for (int i = 0; i < 4; i++) k.tev.stage[0].c.in[i] = i == 3 ? MGX_CC_KONST : MGX_CC_ZERO;
+    const uint8_t ink[4] = {250, 240, 90, 230};
+    memcpy(k.tev.kcolor[0], ink, 4);
+    k.map[0] = &text;
+    p.place(150, 60, -50);
+    p.draw(painter::quad(256, 128), k);
+  }
+  PIECE badge(int f) {
+    Look k;
+    over(k);
+    k.stages("000t/000t0");
+    k.map[0] = &icon;
+    p.place(560 - 20 * f, 420, -50);
+    p.draw(painter::quad(96, 96), k);
+  }
+#undef PIECE
 };
 
 }  // namespace scenes

@@ -18,6 +18,7 @@ float listUse = 0;
 bool filters = true;
 size_t videoMemoryInUse = 0;
 Count count;
+bool blind;
 std::function<void(const sim::Draw&)> onDraw;
 
 namespace {
@@ -498,7 +499,7 @@ void power(size_t videoMemory) {
     if (!inFrame) { problem("a draw outside a frame"); return; }
     take();
     auto p = std::make_shared<Pixels>(regs);
-    recording.push_back([p, run] { drawNow(*p, run()); });
+    recording.push_back([p, run] { if (blind) count.draws++; else drawNow(*p, run()); });
   };
 }
 

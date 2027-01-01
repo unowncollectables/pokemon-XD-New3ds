@@ -129,6 +129,8 @@ int32_t xd_host_read(xd_file* f, int64_t o, void* d, uint32_t n) { return (int32
 int32_t xd_host_write(xd_file* f, int64_t o, const void* s, uint32_t n) { return (int32_t)pwrite(f->fd, s, n, o); }
 int xd_host_flush(xd_file* f) { return fdatasync(f->fd); }
 void xd_host_buttons(xd_buttons* b) { *b = (xd_buttons){0}; }
+extern const char __executable_start[], etext[];
+int xd_host_is_code(const void* p) { return (const char*)p >= __executable_start && (const char*)p < etext; }
 void xd_host_log(const char* t) { fputs(t, stdout); }
 void xd_host_fatal(const char* t) { t_print("STOPPED: "); t_stop(t, 1); }
 void xd_host_exit(int restart, uint32_t code) { (void)restart, (void)code; t_stop("left", 1); }

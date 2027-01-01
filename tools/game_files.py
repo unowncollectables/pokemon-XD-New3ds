@@ -21,7 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = os.path.join(HERE, "..", "platform", "n3ds")
-FIXES = ("fix_32bit.py", "fix_unaligned.py", "fix_movies.py", "fix_drawing.py")
+FIXES = ("fix_32bit.py", "fix_unaligned.py", "fix_movies.py", "fix_drawing.py", "fix_startup.py")
 PARTS = ("src/game", "include")
 DEBUG_HEADER = "sysdolphin/baselib/debug.h"
 
@@ -63,6 +63,11 @@ def game_files(root):
     if not files:
         sys.exit("game_files: the checkout's configure.py lists no game files in a form this script knows")
     return files
+
+
+def link_order(files):
+    """As the 3DS program has them (the root CMakeLists.txt). It decides which variables are neighbours."""
+    return sorted(files, key=lambda f: (f["hsd"], f["cxx"]))
 
 
 def include_folders(root, headers, hsd):

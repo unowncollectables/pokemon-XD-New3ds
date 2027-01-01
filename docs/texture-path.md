@@ -5,7 +5,7 @@ runs, through a cache that notices changed textures and palettes, and ahead of t
 on their own files. All code here was written for this port. No game data is included, and none was used: every test
 picture is computed.
 
-**State:** tested on a PC. Built with devkitARM, not run on a 3DS or in an emulator, never tried on real XD files.
+**State:** tested on a PC. Built with devkitARM. In the emulator Azahar the textures of the made-up room come out right. Not run on a 3DS, never tried on real XD files.
 [Not verified](#not-verified) lists what that leaves open.
 
 Numbers are from `bench_textures` and the tests, on computed pictures (Dec 31, 2026). Line numbers are the XD decomp's at
@@ -179,8 +179,8 @@ Nothing was copied from any project named here. Dolphin's code was not opened.
 
 ## Not verified
 
-- **On the 3DS:** nothing here has run on the console or in an emulator. `tex_citro3d.cpp` was only type-checked
-  against libctru and citro3d headers on a PC. Conversion times on the console are unknown.
+- **On the 3DS:** nothing here has run on the console, and in an emulator only a few made-up textures have. Conversion
+  times on the console are unknown.
 - **On XD's files:** the archive, GStexture and HSD readers have only seen files made up by the tests from the
   structures in the decomp. Damaged copies of those (3,150) caused no bad memory access.
 - **CMPR's exact blend and rounding** on a console: taken from Aurora.

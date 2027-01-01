@@ -109,7 +109,11 @@ static BOOL queue_command(DVDFileInfo* fi, u32 command, void* addr, u32 length, 
 
 void DVDInit(void) {}
 
-s32 DVDConvertPathToEntrynum(const char* path) { return xd_disc_find(path); }
+s32 DVDConvertPathToEntrynum(const char* path) {
+    s32 entry = xd_disc_find(path);
+    xd_progress_file(path, entry >= 0);
+    return entry;
+}
 
 BOOL DVDFastOpen(s32 entry, DVDFileInfo* fi) {
     u32 start, length;
@@ -121,7 +125,7 @@ BOOL DVDFastOpen(s32 entry, DVDFileInfo* fi) {
     return TRUE;
 }
 
-BOOL DVDOpen(const char* name, DVDFileInfo* fi) { return DVDFastOpen(xd_disc_find(name), fi); }
+BOOL DVDOpen(const char* name, DVDFileInfo* fi) { return DVDFastOpen(DVDConvertPathToEntrynum(name), fi); }
 
 /* The console's own library stops on the second of these; the first is only
  * checked in its debug version, but the drive cannot do such a read. */

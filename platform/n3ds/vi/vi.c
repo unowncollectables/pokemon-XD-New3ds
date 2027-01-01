@@ -32,6 +32,7 @@ void VIInit(void) {
 
 int xd_vi_run(void) {
     if (!s_started || s_seen == xd_host_vblanks()) return 0;
+    int picture = 0;
     s_seen++;
     s_count++;
     if (s_pre) s_pre(s_count);
@@ -43,10 +44,12 @@ int xd_vi_run(void) {
         }
         if (s_new_fb) {
             s_new_fb = 0;
+            picture = 1;
             s_current_fb = s_flushed_fb;
             if (xd_video_present) xd_video_present(s_current_fb);
         }
     }
+    xd_progress_refresh(picture);
     if (s_post) s_post(s_count);
     xd_pad_retrace(xd_host_ticks());
     OSWakeupThread(&s_waiting);

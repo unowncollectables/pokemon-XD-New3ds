@@ -44,6 +44,10 @@ void xd_pad_retrace(int64_t now);
 int64_t xd_pad_due(void);
 void xd_pad_run(int64_t now);
 
+/* Lines in the log: a file the game asked for, and every refresh of the screen. */
+void xd_progress_file(const char* path, int found);
+void xd_progress_refresh(int picture); /* nonzero: with a new picture of the game */
+
 /* Entries in the file table of the player's disc. */
 s32 xd_disc_find(const char* path);
 int xd_disc_entry(s32 entry, u32* start, u32* length); /* 0 when it is not a file */

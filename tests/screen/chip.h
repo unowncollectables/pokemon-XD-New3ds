@@ -20,6 +20,7 @@
 namespace chip {
 
 struct Pixel { u8 r, g, b, a; };
+extern bool blind;   // leave out the draws, to get on faster to a picture that matters
 struct Shown { bool set = false; std::vector<Pixel> px; };  // 400 by 240, top left first
 
 void power(size_t videoMemory = 6u << 20);  // everything back to the start

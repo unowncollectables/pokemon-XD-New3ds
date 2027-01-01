@@ -1,4 +1,4 @@
-/* Program entry on the 3DS. Built with devkitARM, NOT RUN YET.
+/* Program entry on the 3DS. It runs in the emulator Azahar; never on a console.
  *
  * The game's main() is compiled as xd_game_main (-Dmain=xd_game_main for
  * game/main.cpp only). The graphics and sound parts set themselves up when the

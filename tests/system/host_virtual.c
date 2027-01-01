@@ -145,6 +145,9 @@ int xd_host_flush(xd_file* f) {
 }
 
 void xd_host_buttons(xd_buttons* out) { *out = vh_buttons; }
+/* From the linker: the first byte of the program, and the first behind its functions. */
+extern const char __executable_start[], etext[];
+int xd_host_is_code(const void* p) { return (const char*)p >= __executable_start && (const char*)p < etext; }
 void xd_host_log(const char* text) { if (!vh_quiet) t_print(text); }
 void xd_host_fatal(const char* text) { t_fatal(text); }
 void xd_host_exit(int restart, uint32_t code) { t_exit_call(restart, code); }

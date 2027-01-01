@@ -194,6 +194,27 @@ static void names_without_case(void) {
     CHECK(stricmp("[", "{") != 0), CHECK(stricmp("@", "`") != 0), CHECK(stricmp("\xC4", "\xE4") < 0);
 }
 
-const Test t_time[] = {{"time_unit_macros", unit_macros}, {"names_without_case", names_without_case},
+/* The look at an address before the game jumps to it */
+void* xd_callback(void* function, const char* what);
+static void callback_good(void) {
+    for (int i = 0; i < 3; i++) CHECK(xd_callback((void*)(uintptr_t)unit_macros, "test") == (void*)(uintptr_t)unit_macros);
+}
+static void callback_overwritten_stops(void) {
+    expect_stop("The game's test is not a function: its address is FFFFFFFF");
+    xd_callback((void*)(uintptr_t)0xFFFFFFFFu, "test");
+}
+static void callback_unset_stops(void) {
+    expect_stop("The game's test is not a function: its address is 00000000");
+    xd_callback(NULL, "test");
+}
+static void callback_data_stops(void) {
+    static int data;
+    expect_stop("The game's test is not a function");
+    xd_callback(&data, "test");
+}
+
+const Test t_time[] = {{"callback_good", callback_good}, {"callback_overwritten_stops", callback_overwritten_stops},
+                       {"callback_unset_stops", callback_unset_stops}, {"callback_data_stops", callback_data_stops},
+                       {"time_unit_macros", unit_macros}, {"names_without_case", names_without_case},
                        {"calendar", calendar}, {"tick_conversion", scale}, {"alarms", alarms}, {"retraces", retraces},
                        {"pad_sampled_twice_per_field", pad_twice_per_field}, {"pad_values", pad_values}, TEST_LIST_END};

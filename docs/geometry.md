@@ -5,8 +5,8 @@ draw calls for the New 3DS: vertices, matrices, bone slots, texture
 coordinates, culling, viewport, scissor and depth range. Texture data, TEV,
 lighting and blending are left to the other parts of the port.
 
-**State:** tested on a PC. Nothing here has run on a 3DS or in an emulator, and
-the shader has not been through picasso. [Not verified](#not-verified) lists
+**State:** tested on a PC. devkitARM builds it, and in the emulator Azahar it draws the made-up
+room of `graphics_test` right. Never run on a 3DS. [Not verified](#not-verified) lists
 what that leaves open.
 
 ## Why it reads commands and not GX calls
@@ -139,11 +139,7 @@ Both run with memory and undefined-behaviour checking on.
 
 ## Not verified
 
-- `geo.v.pica` has never been assembled. The tests read it with their own
-  small interpreter, which could share a wrong idea about picasso's syntax.
-- `geo_citro3d.cpp` has only been compiled against `tests/mock3ds/` and
-  type-checked against the public libctru and citro3d headers.
-- Nothing has been drawn on a 3DS or in Azahar, and nothing has been timed.
+- Nothing has been drawn on a 3DS, and nothing has been timed there. In Azahar only the made-up room has.
 - No real model has been read. The formats, bone counts and number of texture
   coordinates in the disc's files are unmeasured.
 - That arrays lie below 0x40000000 on the 3DS, which the game's 30-bit

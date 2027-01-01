@@ -4,8 +4,10 @@
 the player's own checkout of the public decompilation. Nothing of the game is in this repository, and the
 program that comes out is for the person who built it alone.
 
-**State:** devkitARM (GCC 16.1.0) built it on Dec 31, 2026, without an error. **It was never started** on
-a 3DS or in an emulator. The first start will very likely stop somewhere; it is made to say where.
+**State:** devkitARM (GCC 16.1.0) builds it. On Jan 1, 2027 it was started in the emulator Azahar, never on a 3DS.
+Without a disc it stops with its message, as it should. With the player's own disc the game's own `main` ran and
+crashed after 4.7 seconds, in its set-up of shadows, before any picture. [The cause is found and fixed](#the-first-crash),
+and not tried again yet. On a PC and a made-up disc, the same program now runs on to the game's first screen and past it.
 
 ## Building it
 
@@ -22,8 +24,8 @@ library come from the checkout too. Without `-Decomp` only the two test programs
 
 1. `tools/game_files.py` reads the list of source files in the checkout's `configure.py` and copies them to the build
    folder. The checkout itself is only read.
-2. The four `fix_*.py` tools for the game's files run on the copy: sizes on a 32-bit machine, numbers at odd addresses,
-   movies, and drawing.
+2. The five `fix_*.py` tools for the game's files run on the copy: sizes on a 32-bit machine, numbers at odd addresses,
+   movies, drawing, and the lines that the start writes into the log.
 3. 516 files are compiled with the flags that `tools/game_files.py` knows. The PC tests take the same list and the same
    flags from it. Five files are left out, because the port or the C++ library has their work.
 4. The game's graphics library (`tools/fix_gx.py`) and sound library are compiled beside them.
@@ -61,13 +63,60 @@ start: odd addresses can be read; the disc is looked for in /3ds/pokemon-xd/game
 So a start without a disc already shows that the program loads, gets its memory, runs its helper threads and reads odd
 addresses. Stopping after the first line means odd addresses; no line at all means it got no memory or no SD card.
 
+## How far it got
+
+With a disc, `log.txt` goes on with a line for every step of the game's own start, each written before the step
+begins. So the last `start:` line names the one it stopped in. Three more kinds of line come in between:
+
+```
+start: 4.650 s, GSmodelInit
+disc: 7.213 s, gsfsys.toc
+start: 0.516 s, the first picture is shown
+time: 10 s, 598 refreshes, 571 pictures
+```
+
+`disc:` is a file the game asks for, and whether the disc has it. `time:` comes every 10 seconds for ten minutes, and shows
+that the game still makes pictures. The numbers here are only examples. The first picture is an empty one.
+
+The steps in their order: memory, graphics, sound memory, then about 50 parts of the game from `GSthreadInit` to
+`GSthreadCreate`. From there its picture loop runs, and beside it the thread that goes through `menuNintendo`: after 2
+seconds the first screen, `menuNintendoWarning`, which goes away with a button or after a minute. Then it loads its first two
+packages of files and about 30 more parts start.
+
+Where the game calls a function through a table that was filled at the start, its address is looked at first. A bad one
+stops with a message on the lower screen and in the log:
+
+```
+The game's function that gives out memory is not a function: its address is FFFFFFFF. Something has overwritten it, or it was never set
+```
+
+`tools/fix_startup.py` puts both into the copy of the game's files; the code is `platform/n3ds/os/xd_progress.c`.
+
+## The first crash
+
+The game's model library keeps lists of free objects. The head of such a list has 44 bytes, on the GameCube and on a 3DS.
+Two files, `list.cpp` and `id.cpp`, don't know what is in it and only keep room for it. For a PC that room is given as
+seven pointers: 56 bytes where a pointer has 8, as it must be there, but 28 on a 3DS. Setting the second list
+up wrote 16 bytes past its end. Right behind it, because of the order in which the files are linked, stood the table with the
+game's functions for memory, and the first word written there is -1. The next call through that table jumped to address FFFFFFFF.
+
+It didn't show on a PC because the tests linked the files in another order, so that something less important stood behind, and
+because no test ran the whole start. Now one does, with the 3DS's order. Another compares each of the 6126 structures in the
+game's files with the GameCube's. It found two more that were wrong, each with four bytes too many
+in front: the camera's in `GScamera.cpp` and the fog's in `fog.cpp`. `tools/fix_32bit.py` corrects all four.
+
 ## What was checked
 
 | Test | What it does | Result |
 |---|---|---|
-| `n3ds_program_links` | builds the 3DS half of the root `CMakeLists.txt` with `arm-none-eabi-gcc` | every file compiles; no name is missing but 136 that libctru or citro3d declares, and none is there twice |
+| `n3ds_program_links` | builds the 3DS half of the root `CMakeLists.txt` with `arm-none-eabi-gcc` | every file compiles; no name is missing but 139 that libctru or citro3d declares, and none is there twice |
 | `arm11_tests` | the port's PC tests again as ARM11 code, in qemu-arm | 45 of 45 |
 | `arm11_pictures_game_source` | the game's start-up of its graphics, its layers and picture loop as ARM11 code, in qemu-arm, on the simulated 3DS | the same 30 pictures as on a PC, none of the 9 compared has a wrong pixel |
+
+| `start_game_source`, `arm11_start_game_source` | the game's own `main` on a made-up disc and the simulated 3DS, with its files linked in the 3DS program's order | every step comes in its order; the first screen shows its two made-up pictures in the right place; a button ends it; two packed files of 150,000 bytes load right; it stops where the game's own tables would come next |
+| `structures_game_source` | every structure of the game's files against the GameCube's | 6126 in 516 files, none different but for those the script names with a reason |
+
+With the sizes as they were before, the last two fail: one with the message above, the other with the four files' names.
 
 The first needs `LIBCTRU` and `CITRO3D` set to the include folders of those two, the others `g++-arm-linux-gnueabihf` and
 `qemu-user`. The PC's tests of the [system layer](system.md), the [tables](tables.md), the [movies](movies.md) and the
@@ -82,5 +131,6 @@ empty memory. That file could not run: it had no shaders and no 3DS start-up cod
 - **Memory.** The program asks for 40 MB of ordinary and 64 MB of linear memory. A 3DS gives a `.3dsx` only what the
   program it was started from may use, and an emulator goes by its settings. If that is too little, it stops before its first line.
 - **Odd addresses.** qemu lets more of them pass than a 3DS might.
-- **Everything after the first picture**: no real room, model, sound or movie has gone through it.
+- **Everything that needs the disc's data**: no real font, room, model, sound or movie has gone through it.
+- **Numbers in the game's code** that stand for places in a structure. The comparison sees only the structures themselves.
 - **Speed.**

@@ -81,6 +81,7 @@ add_library(xd_system STATIC
   platform/n3ds/os/os_time.c
   platform/n3ds/os/xd_ctx.S
   platform/n3ds/os/xd_mem.c
+  platform/n3ds/os/xd_progress.c
   platform/n3ds/os/xd_sched.c
   platform/n3ds/pad/pad.c
   platform/n3ds/pad/pad_core.c
@@ -158,9 +159,7 @@ if(XD_DECOMP)
 endif()
 
 if(NINTENDO_3DS)
-  # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows. That
-  # built the two test programs; the one with the game has only been compiled with
-  # a general ARM compiler.
+  # With devkitPro's 3DS toolchain file; tools/build-3ds.ps1 does it on Windows.
   target_sources(xd_port PRIVATE platform/n3ds/audio/xd_out_ndsp.c)
   target_sources(xd_system PRIVATE platform/n3ds/os/ctr/xd_host_ctr.c)
   target_sources(xd_movies PRIVATE
@@ -205,7 +204,7 @@ if(NINTENDO_3DS)
     set(XD_GAME ${PROJECT_BINARY_DIR}/game)
     execute_process(COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/game_files.py
       ${XD_DECOMP} ${XD_GAME} COMMAND_ERROR_IS_FATAL ANY)
-    foreach(tool game_files fix_32bit fix_unaligned fix_movies fix_drawing)
+    foreach(tool game_files fix_32bit fix_unaligned fix_movies fix_drawing fix_startup)
       set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tools/${tool}.py)
     endforeach()
     include(${XD_GAME}/game-files.cmake)
@@ -601,24 +600,38 @@ if(XD_DECOMP)
     --work ${PROJECT_BINARY_DIR}/game-files)
   add_test(NAME game_files_compile COMMAND ${XD_GAME_RUN} --decomp ${XD_DECOMP})
   add_test(NAME system_game_source COMMAND ${XD_GAME_RUN})
+  # Every structure of the game's files, held against the GameCube's
+  add_test(NAME structures_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/system/game_source/check_structures.py
+    --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
   add_test(NAME tables_game_source COMMAND ${XD_TABLES_RUN}
     --decomp ${XD_DECOMP} --work ${PROJECT_BINARY_DIR}/game-files)
   # The game's own drawing code and picture loop, on the simulated 3DS
   add_test(NAME pictures_game_source COMMAND Python3::Interpreter
     ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
-    --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER})
-  set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77)
+    --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --sound ${XD_SOUND_LIBRARY_FLAGS} -- ${XD_SOUND_LIBRARY})
+  # The game's own main, from its first line into its picture loop
+  add_test(NAME start_game_source COMMAND Python3::Interpreter
+    ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+    --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --start)
+  set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_SETUP game_start)
+  set_tests_properties(start_game_source PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED game_start)
   if(XD_ARM_LINUX_GXX AND XD_QEMU_ARM)
     add_test(NAME arm11_pictures_game_source COMMAND Python3::Interpreter
       ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
-      --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --arm)
-    set_tests_properties(arm11_pictures_game_source PROPERTIES PROCESSORS 4 FIXTURES_REQUIRED game_files)
+      --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --arm --sound ${XD_SOUND_LIBRARY_FLAGS} -- ${XD_SOUND_LIBRARY})
+    add_test(NAME arm11_start_game_source COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+      --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --arm --start)
+    set_tests_properties(arm11_pictures_game_source PROPERTIES PROCESSORS 4 FIXTURES_REQUIRED game_files
+      FIXTURES_SETUP game_start_arm)
+    set_tests_properties(arm11_start_game_source PROPERTIES FIXTURES_REQUIRED game_start_arm)
   endif()
   # The game's own movie player on the decoder
   add_test(NAME movies_game_source COMMAND Python3::Interpreter
     ${PROJECT_SOURCE_DIR}/tests/movies/game_source/run_movie_tests.py --work ${PROJECT_BINARY_DIR}/game-files)
   set_tests_properties(game_files_compile PROPERTIES PROCESSORS 4 FIXTURES_SETUP game_files)
-  set_tests_properties(system_game_source tables_game_source movies_game_source pictures_game_source
+  set_tests_properties(system_game_source structures_game_source tables_game_source movies_game_source pictures_game_source
     PROPERTIES FIXTURES_REQUIRED game_files)
   set_tests_properties(tables_game_source movies_game_source pictures_game_source PROPERTIES PROCESSORS 4)
 

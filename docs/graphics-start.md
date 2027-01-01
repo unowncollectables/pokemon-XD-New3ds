@@ -1,9 +1,8 @@
 # Graphics start-up and picture loop
 
-**State:** tested on a simulated 3DS, with made-up scenes. devkitARM has built it into `graphics_test`, which
-has not shown a picture in an emulator yet: it stopped for want of stack first, and then at the first copy of the
-screen. Both are fixed (see [Stacks](#stacks) and [Addresses for the chip](#addresses-for-the-chip)) and the second fix hasn't
-been tried there. Nothing here has run on a 3DS.
+**State:** tested on a simulated 3DS, with made-up scenes, and in the emulator Azahar: `graphics_test`, built with
+devkitARM, passes there in software and with OpenGL (Jan 1, 2027). Two faults it had before are written up under
+[Stacks](#stacks) and [Addresses for the chip](#addresses-for-the-chip). Nothing here has run on a 3DS.
 
 This part starts the 3DS's graphics when the game asks for them, plays the drawing commands the game has recorded,
 joins geometry, textures and materials into real draws, makes the game's copies of the screen, tells the
@@ -132,7 +131,7 @@ working out a material alone took more. Now:
 ## Addresses for the chip
 
 On Dec 31, 2026 `graphics_test` stopped in Azahar 2127.1.1 (software renderer) at its first picture. The log had an access to
-address 0. Two things were found by reading the emulator's source, and both are changed:
+address 0. Two things were found by reading the emulator's source. Both are changed, and since then the test passes there:
 
 - **A target without depth memory.** The textures that copies of the screen go into had none, so the chip was given address 0. Reading and
   writing were off, so nothing should come of it, but 0 is no address. Now they name the frame buffer's depth memory and leave it alone.

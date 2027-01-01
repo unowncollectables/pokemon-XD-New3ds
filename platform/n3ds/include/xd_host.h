@@ -74,6 +74,9 @@ enum {
 };
 void xd_host_buttons(xd_buttons* out);
 
+/* Nonzero when the processor may run what is at this address. */
+int xd_host_is_code(const void* p);
+
 /* Text for the log. */
 void xd_host_log(const char* text);
 /* Show the message where the player can read it, then stop. Never returns. */

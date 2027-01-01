@@ -19,6 +19,10 @@ int __cntlzw(unsigned int x);  /* leading zero bits, 32 for 0 */
 double __fabs(double x);
 double __frsqrte(double x);    /* from the exact-math part, not here */
 int stricmp(const char* a, const char* b);
+/* Put into the game's files by tools/fix_startup.py; they are in os/xd_progress.c. */
+void xd_stage(const char* name);                      /* a line in the log */
+void* xd_callback(void* function, const char* what);  /* gives it back, or stops with a message */
+#define XD_CALLBACK(function, what) ((__typeof__(function))xd_callback((void*)(function), what))
 #ifdef __cplusplus
 }
 #endif

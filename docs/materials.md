@@ -5,9 +5,9 @@ How much colour maths can Pokemon XD's materials ask for, how is it drawn on a
 heat-haze effects. Everything here comes from running or reading source. No disc
 was used, so "the code can build this" is known and "the game uses this" is not.
 
-**State:** tested on a PC. devkitARM builds it. In the Azahar emulator the 26 fixed set-ups ran once, on Dec 31,
-2026: 22 came out right and 4 wrong. The cause is fixed (see [The first stage and the buffer](#the-first-stage-and-the-buffer)),
-and that hasn't run there yet. Never run on a 3DS.
+**State:** tested on a PC. devkitARM builds it. In the Azahar emulator all 26 fixed set-ups come out right, in software and
+with OpenGL (Jan 1, 2027). Four were wrong the first time, see [The first stage and the buffer](#the-first-stage-and-the-buffer).
+Never run on a 3DS.
 
 ## 1. How large materials get
 
@@ -341,8 +341,8 @@ altered copies go to the build folder only.
 
 ## 9. Next, on the PC
 
-1. Run `material_setups.3dsx` in Azahar again. Then try there: two passes, highlight in alpha, the fog
-   table with the w-buffer, one alpha test in two draws.
+1. Try in Azahar: two passes, highlight in alpha, the fog table with the w-buffer, one alpha test in
+   two draws.
 2. Read the material flags of every model on the disc and run them through the
    census. That turns "possible" into "used" and shows whether the open cases
    matter.

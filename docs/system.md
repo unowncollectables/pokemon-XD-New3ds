@@ -4,8 +4,8 @@ XD calls the GameCube's system library for memory, threads, time, screen timing,
 controllers and memory cards. This part answers those calls. Graphics, sound and matrix math
 belong to other parts and stop with their name until they are linked in.
 
-**State:** tested on a PC only. devkitARM builds it, but nothing here has run on a 3DS or in an
-emulator, and `os/ctr/`, the side that talks to the 3DS, has never run at all.
+**State:** tested on a PC. In the emulator Azahar it starts, `os/ctr/` included, which is the side that talks
+to the 3DS: memory, helper threads, log, disc image, and the game's first 4.7 seconds. Never on a real 3DS.
 
 More notes: [every call and who makes it](system-calls.md),
 [what is still missing](system-missing.md), [unaligned data](system-unaligned.md).
@@ -36,7 +36,7 @@ All paths are under `platform/n3ds/` unless they say otherwise.
 | `hooks/portxd_original.c` | Extras of the PC port, each answered so the game does what the original does. |
 | `compat/xd_runtime.c`, `xd_missing.c` | Small compiler leftovers; the calls that are not written and stop. |
 | `tests/system/` | The tests, the made-up machine and disc they run on, and the tests with the game's own code. |
-| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling, then `fix_movies.py` ([movies](movies.md)) and `fix_drawing.py` ([graphics](graphics-start.md)). |
+| `tools/fix_32bit.py`, `fix_unaligned.py` | Change a copy of the decomp checkout, never the checkout itself. Both are needed before compiling, then `fix_movies.py` ([movies](movies.md)), `fix_drawing.py` ([graphics](graphics-start.md)) and `fix_startup.py` ([the log of the start](game-program.md#how-far-it-got)). |
 | `tools/gen_dol_map.py` | Makes the address list for `dol.c` and `os_rel.c` on the builder's machine. |
 
 ## Tests
@@ -103,7 +103,7 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 
 - **Pointers of 4 bytes are not a free pass.** The decomp's portable half counts with 8-byte
   pointers in 69 places. 29 files do not compile because of it, and about 20 places compile and
-  read the wrong memory. `tools/fix_32bit.py` handles all 69.
+  read the wrong memory. `tools/fix_32bit.py` handles all of them.
 - **The game's speed switches.** 30 steps a second in the field and in battle, 60 in menus and on
   the title.
 - **Triggers.** XD reads how far they are pressed but never uses the values.
@@ -119,7 +119,7 @@ The card is a 16 Mbit GameCube card image, `save/MemoryCardA.USA.raw`, made and 
 
 ## Next
 
-1. Start [the program with the game in it](game-program.md), first without a disc, in an emulator.
+1. Get [the program with the game in it](game-program.md) past its start, in an emulator.
 2. Check the address list that the build makes against the player's real `main.dol` and `common_rel`.
 3. A small program that starts the layer alone in an emulator: threads, file read, card, buttons,
    clock.

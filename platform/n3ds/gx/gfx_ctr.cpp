@@ -1,5 +1,5 @@
-// What the graphics need from the 3DS's own system. NOT RUN YET, like the rest
-// of the files that only the 3DS build has.
+// What the graphics need from the 3DS's own system. It runs in the emulator Azahar;
+// never on a console.
 #include "gfx_start.h"
 
 #include <xd_host.h>

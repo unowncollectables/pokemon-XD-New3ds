@@ -20,6 +20,7 @@ NCOND = "#if !defined(__MWERKS__) && __SIZEOF_POINTER__ != 4 /* xd n3ds */"
 FIGHT = "src/game/pxdvs/app/fight/"
 GS = "src/game/pxdvs/GSAPI/"
 PART = "src/game/maximum/GSAPI/particle/"
+BASE = "src/game/maximum/GSAPI/baselib/"
 
 # (file, text on the first lines of the block, quiet): take the GameCube half.
 SWITCH = [
@@ -33,6 +34,9 @@ SWITCH = [
     ("include/game/menuCBWork.h", "MenuCBCheckTrainerOrg", 0),
     ("include/game/menuCBWork.h", "MenuCBCheckDancer", 0),
     (PART + "psappsrt.cpp", "unk0[0x90]", 1),
+    # Made 16 bytes too small, their set-up cleared the allocator's functions behind them.
+    (BASE + "list.cpp", "unk0[0x2C]", 1),
+    (BASE + "id.cpp", "unk0[0x2C]", 1),
     (GS + "GSmaterial/GSmaterial.cpp", "struct HSD_TObj {", 1),
     (GS + "GSpart/GSpart.cpp", "struct _HSD_MObj {", 1),
     (GS + "GSpart/GSpart.cpp", "struct _HSD_TObj {", 1),
@@ -47,8 +51,13 @@ SWITCH = [
     ("src/game/pxdvs/app/wazaSequence/wazaSequenceEntry.cpp", "_draft[0x28]", 1),
     ("src/game/pxdvs/app/wazaSequence/wazaSequenceEntry.cpp", "_draft[0x60]", 1),
 ]
-# The one block written the other way round.
-SWITCH_NOT = [("include/game/menuCBWork.h", "u32 bgmCounter")]
+# Blocks written the other way round.
+SWITCH_NOT = [
+    ("include/game/menuCBWork.h", "u32 bgmCounter"),
+    # Four bytes that only a PC's bigger pointers need, in front of everything else
+    (GS + "GScamera/GScamera.cpp", "u32 pcPad"),
+    (BASE + "fog.cpp", "u32 pcPad"),
+]
 
 FFD = "include/game/pxdvs/app/fight/fightFloorData.h"
 PEOPLE = "src/game/pxdvs/app/people/"

@@ -1,7 +1,6 @@
 /* xd_host.h on the 3DS, with libctru.
  *
- * NOT RUN YET. It builds with devkitARM, but nothing here has run on a console or
- * in an emulator.
+ * It runs in the emulator Azahar, as far as the game gets there; never on a console.
  *
  * Kernel threads besides the game's:
  *   refresh  counts screen refreshes; above the game's priority, core 0
@@ -184,6 +183,12 @@ void xd_host_buttons(xd_buttons* out) {
 static void folder_path(char* out, const char* name) {
     strcpy(out, s_folder);
     strcat(out, name);
+}
+
+int xd_host_is_code(const void* p) {
+    MemInfo memory;
+    PageInfo page;
+    return R_SUCCEEDED(svcQueryMemory(&memory, &page, (u32)p)) && (memory.perm & MEMPERM_EXECUTE);
 }
 
 void xd_host_log(const char* text) {

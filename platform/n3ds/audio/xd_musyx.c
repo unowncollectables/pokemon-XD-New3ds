@@ -158,12 +158,24 @@ bool salInitDsp(u32 flags)
 {
     (void)flags;
     s_running = 1;
-    if (xd_out_start(want_ticks) != 0) {
-        /* The library would leave the game with half a sound system, so say it here. */
-        xd_fatal("The 3DS sound chip could not be opened. It needs sdmc:/3ds/dspfirm.cdc, which "
-                 "a DSP dumping tool makes from your own console.");
+    /* The library would leave the game with half a sound system, so a failure is said here. */
+    switch (xd_out_start(want_ticks)) {
+    case XD_OUT_OK:
+        xd_progress_line("sound", "the chip runs and the mixer has its thread");
+        return TRUE;
+    case XD_OUT_NO_PROGRAM:
+        xd_fatal("The 3DS sound chip needs its own program, and sdmc:/3ds/dspfirm.cdc is missing or can't be read. "
+                 "A DSP dumping tool makes it from your own console. (Result %08X)", xd_out_result());
+    case XD_OUT_REFUSED:
+        xd_fatal("The 3DS sound chip did not start. (Result %08X)", xd_out_result());
+    case XD_OUT_MEMORY:
+        xd_fatal("There is no memory left for the sound's buffers");
+    case XD_OUT_THREAD:
+        xd_fatal("The thread that mixes the sound could not be started");
+    case XD_OUT_SILENT:
+        xd_fatal("The 3DS sound chip was started, but it does not run");
     }
-    return TRUE;
+    return FALSE;
 }
 
 bool salStartAi(void) { want_ticks(); return TRUE; }

@@ -18,6 +18,9 @@ void xd_gp_token(uint16_t v, bool) { marks.push_back(v); }
 void xd_gp_finish() { finishes++; }
 void xd_gp_drawn() { drawn++; }
 extern "C" int64_t xd_host_ticks(void) { return ticks; }
+extern "C" int xd_time_in(int part) { static int now; const int was = now; now = part; return was; }
+extern "C" void xd_progress_line(const char*, const char*) {}
+extern "C" void xd_progress_picture(unsigned) {}
 extern "C" void xd_host_wait(int64_t until) { ticks = until; chip::finish(); }
 
 static std::vector<char> shader = std::vector<char>(4);
@@ -26,8 +29,8 @@ static int polls;
 struct Console {
   std::unique_ptr<xdr::Renderer> r = std::make_unique<xdr::Renderer>();
   uint8_t* picture[2];
-  Console() {
-    C3D_Init(0x80000);
+  explicit Console(size_t commandBytes = 0x80000) {
+    C3D_Init(commandBytes);
     xdr::RenderConfig c;
     c.betweenFrames = [] { polls++; };
     if (!r->init(shader.data(), 4, c)) { std::printf("the renderer did not start\n"); std::exit(1); }
@@ -64,8 +67,8 @@ static void report(const char* what, const Difference& d) {
 
 static void printStats(const xdr::Renderer& r) {
   const auto& s = r.stats;
-  std::printf("  %u draws in %u passes, %u plans; left out: plan %u, state %u, texture %u, memory %u, list %u; light by processor %u, notes %x\n", s.draws, s.passes, s.plans,
-              s.noPlan, s.noState, s.noTexture, s.noMemory, s.listFull, s.lightByProcessor, s.batchNotes);
+  std::printf("  %u draws in %u passes, %u plans; left out: plan %u, state %u, texture %u, memory %u; light by processor %u, notes %x\n", s.draws, s.passes, s.plans,
+              s.noPlan, s.noState, s.noTexture, s.noMemory, s.lightByProcessor, s.batchNotes);
 }
 
 // The room of scene_parts.h, over several frames.
@@ -86,7 +89,7 @@ static void room() {
   }
   printStats(*c.r);
   const auto& n = c.r->stats;
-  CHECK(!n.noPlan && !n.noState && !n.noTexture && !n.noMemory && !n.listFull, "nothing was left out");
+  CHECK(!n.noPlan && !n.noState && !n.noTexture && !n.noMemory, "nothing was left out");
   CHECK(c.r->front.stats.listHits > 0 && c.r->screen.stats.copies == 6, "lists are kept, and each frame had its copy");
   CHECK(!chip::count.mixed, "no draw takes textures from both kinds of memory (see chip.h)");
   CHECK(polls >= 6, "the program looked after its system once a picture");
@@ -203,7 +206,7 @@ static void materials(int seed) {
   }
   printStats(*c.r);
   const auto& s = c.r->stats;
-  CHECK(!s.noTexture && !s.noMemory && !s.listFull, "nothing was left out for lack of something");
+  CHECK(!s.noTexture && !s.noMemory, "nothing was left out for lack of something");
   std::printf("  %d materials: %d right, %d visibly off where the plan says so; plan flags %x, state flags %x\n", seen, exact, inexact, s.planFlags, s.stateFlags);
   CHECK(inexact < 12, "few that can't be right");
   for (int i = 0; i < 8; i++) if (s.planFail[i] || s.stateFail[i]) std::printf("  reason %d: no plan %u, no state %u\n", i, s.planFail[i], s.stateFail[i]);
@@ -318,11 +321,67 @@ static void special() {
   }
   printStats(*c.r);
   const auto& s = c.r->stats;
-  CHECK(!s.noPlan && !s.noState && !s.noTexture && !s.noMemory && !s.listFull, "nothing was left out");
+  CHECK(!s.noPlan && !s.noState && !s.noTexture && !s.noMemory, "nothing was left out");
   CHECK(s.lightByProcessor > 0, "the processor did some of the light");
   CHECK(c.r->screen.stats.copies == 15 && c.r->screen.stats.reorders >= 2 && !c.r->screen.stats.copiesRefused, "copies, %u in another order", c.r->screen.stats.reorders);
   for (auto& a : at) linearFree(a);
   for (Texture* q : {&skin, &glow, &ground, &memory}) linearFree(const_cast<uint8_t*>(q->at));
+}
+
+// More draws than the memory for the chip's commands holds, as in the game's opening. The same
+// picture comes out whether its commands are in one list or in many, and whether the chip gets
+// them at the end or, for lack of memory, has to do a part first.
+static chip::Shown crowd(const char* how, size_t first, uint32_t pieceWords, bool noMemory) {
+  Texture skin = makeTexture(gen::skin(64, 64, 5), GxFormat::RGBA8), leaves = makeTexture(gen::leaves(32, 32, 7), GxFormat::RGB5A3);
+  static const uint8_t clear[4] = {10, 90, 30, 255};
+  Console c(first);
+  c.r->gpu.commands.pieceWords = pieceWords;
+  Painter p;
+  ref::Rng r(7);
+  chip::Shown last;
+  const int across = 60, down = 45;
+  for (int f = 0; f < 3; f++) {
+    p.perspective(1.0, 4.0 / 3, 1, 600);
+    for (int i = 0; i < across * down; i++) {
+      Look k;
+      k.stages(i % 3 ? "000t/000t0" : "000r/000r");
+      k.map[0] = i % 3 == 1 ? &skin : &leaves;
+      if (i % 5 < 3) k.fog = {xdgx::GF_LINEAR, float(20 + 10 * (i % 5)), 500, {uint8_t(i % 7 * 30), 80, 120, 0}};
+      if (i % 11 == 0) k.px.blend_type = xdgx::GBT_BLEND, k.px.src = xdgx::GBF_SRC_ALPHA, k.px.dst = xdgx::GBF_ONE;
+      Shape s = quad(3.4f, 3.4f, 3);
+      for (auto& corner : s.corners) for (int n = 0; n < 4; n++) corner.clr[n] = uint8_t(60 + r.u(190));
+      p.place((float(i % across) - 29.5f) * 3, (float(i / across) - 22) * 3, -130 - float(i % 13), float(i * 7 % 90) * 0.01);
+      p.draw(s, k);
+    }
+    const long frames = chip::count.frames;
+    if (noMemory && f == 2) c.r->gpu.commands.exit(), sim::resetLinearLimit(sim::linearBytes);
+    char name[32];
+    std::snprintf(name, sizeof name, "crowd-%d", f);
+    const Difference d = show(c, p, f, 14, name, clear);
+    sim::resetLinearLimit(-1);
+    last = chip::screen();
+    const auto& m = c.r->gpu.commands.most;
+    std::printf("  %-28s %5.0f KB in %u lists, %ld frames, waited %u times; %ld pixels off\n", how, m.words / 256.0, m.lists, chip::count.frames - frames, m.waits, d.far);
+    if (f) CHECK(d.mean < 1.5 && double(d.far) < 0.02 * double(d.compared), "%s, frame %d is like the GameCube's, %ld pixels off", how, f, d.far);
+  }
+  const auto& s = c.r->stats;
+  CHECK(!s.noPlan && !s.noState && !s.noTexture && !s.noMemory && s.draws == 3u * across * down, "%s: nothing was left out of %u draws", how, s.draws);
+  for (Texture* q : {&skin, &leaves}) linearFree(const_cast<uint8_t*>(q->at));
+  return last;
+}
+
+static void lists() {
+  testName = "lists";
+  const chip::Shown one = crowd("one large list", 8 << 20, 0x10000, false);
+  const struct { const char* how; size_t first; uint32_t piece; bool noMemory; } ways[] = {
+      {"as the program has it", 0x80000, 0x10000, false}, {"small pieces", 0x10000, 0x4000, false},
+      {"more pieces than the queue", 0x10000, 0x1000, false}, {"no memory for a second piece", 0x40000, 0x10000, true}};
+  for (const auto& w : ways) {
+    const chip::Shown other = crowd(w.how, w.first, w.piece, w.noMemory);
+    long differ = 0;
+    for (size_t i = 0; i < one.px.size() && i < other.px.size(); i++) differ += memcmp(&one.px[i], &other.px[i], 4) != 0;
+    CHECK(one.set && other.set && !differ, "%s: %ld pixels differ from those of one list", w.how, differ);
+  }
 }
 
 // Too little of something: what can't be drawn is left out and counted, nothing
@@ -376,11 +435,6 @@ static void limits() {
     }
     CHECK(c.r->screen.stats.copiesRefused == before && c.r->screen.stats.copiesDropped > 0, "each had its place");
 
-    // The chip's command list is nearly full.
-    chip::listUse = 0.99f;
-    simple(20, "limits-4");
-    chip::listUse = 0;
-    CHECK(c.r->stats.listFull == 1, "left out for the list");
     // No memory for a frame's data.
     sim::resetLinearLimit(sim::linearBytes);
     simple(21, "limits-5");
@@ -442,6 +496,7 @@ int main(int argc, char** argv) {
   const std::string what = argv[2];
   if (what == "room") room();
   else if (what == "limits") limits();
+  else if (what == "lists") lists();
   else if (what == "special") special();
   else if (what == "materials") materials(argc > 3 ? atoi(argv[3]) : 0);
   CHECK(sim::linearBytes == 0, "%ld bytes were not given back", sim::linearBytes);

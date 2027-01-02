@@ -76,6 +76,8 @@ void xd_host_buttons(xd_buttons* out);
 
 /* Nonzero when the processor may run what is at this address. */
 int xd_host_is_code(const void* p);
+/* How many bytes from this address on can be read: 0, or up to most. */
+size_t xd_host_readable(const void* p, size_t most);
 
 /* Text for the log. */
 void xd_host_log(const char* text);

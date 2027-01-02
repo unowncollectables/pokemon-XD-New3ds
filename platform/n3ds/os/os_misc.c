@@ -1,7 +1,11 @@
 /* Text output, stopping, console settings, reset. */
+#include "../pad/xd_pad.h"
 #include "xd_internal.h"
 #include <stdio.h>
 #include <string.h>
+
+/* The game's own view of its scripts: how many run, where each is. */
+__attribute__((weak)) u32 tigaDebugState(char* out, u32 size);
 
 void xd_fatal(const char* fmt, ...) {
     char text[512];
@@ -10,6 +14,12 @@ void xd_fatal(const char* fmt, ...) {
     vsnprintf(text, sizeof text, fmt, args);
     va_end(args);
     xd_progress_line("stop", text);
+    static int again;
+    if (!again++ && tigaDebugState) {
+        char where[300];
+        tigaDebugState(where, sizeof where);
+        xd_progress_line("stop", where);
+    }
     xd_host_fatal(text);
 }
 
@@ -135,4 +145,5 @@ void xd_system_init(const xd_config* config) {
     memcpy(xd_gc_ptr(0x80000000u), xd_disc_id(), 32);
     xd_dol_init();
     xd_card_init(config->save_dir);
+    if (config->presses) xd_presses_read(config->presses);
 }

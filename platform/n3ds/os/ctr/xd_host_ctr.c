@@ -35,6 +35,23 @@ int64_t xd_host_ticks(void) { return xd_scale(svcGetSystemTick() - s_tick0, XD_T
 int64_t xd_host_start_date(void) { return s_date0; }
 uint32_t xd_host_vblanks(void) { return __atomic_load_n(&s_vblanks, __ATOMIC_ACQUIRE); }
 
+/* ---- presses between two looks ----
+ * The system writes the buttons into a ring of 8 places about 250 times a second. The game's
+ * thread comes by less often, so every refresh gathers what was pressed in between. */
+static u32 s_pressed;
+static void gather_presses(void) {
+    static u32 last = 8;
+    const u32 newest = hidSharedMem[4];
+    if (newest > 7) return;
+    u32 keys = 0;
+    for (u32 i = last > 7 ? newest : (last + 1) & 7; last != newest; i = (i + 1) & 7) {
+        keys |= hidSharedMem[10 + 4 * i];
+        if (i == newest) break;
+    }
+    last = newest;
+    if (keys) __atomic_fetch_or(&s_pressed, keys, __ATOMIC_RELAXED);
+}
+
 static void refresh_thread(void* arg) {
     (void)arg;
     u64 last = svcGetSystemTick();
@@ -48,6 +65,7 @@ static void refresh_thread(void* arg) {
         u32 n = (u32)((double)(now - last) / FIELD_TICKS_ARM11 + 0.5);
         last = now;
         __atomic_add_fetch(&s_vblanks, n >= 1 && n <= 4 ? n : 1, __ATOMIC_RELEASE);
+        gather_presses();
         xd_irq_flag = 1;
         xd_host_wake();
     }
@@ -168,7 +186,7 @@ void xd_host_buttons(xd_buttons* out) {
                               KEY_ZL, KEY_ZR, KEY_DUP, KEY_DDOWN, KEY_DLEFT, KEY_DRIGHT};
     circlePosition left, c;
     hidScanInput();
-    u32 held = hidKeysHeld();
+    u32 held = hidKeysHeld() | __atomic_exchange_n(&s_pressed, 0, __ATOMIC_RELAXED);
     hidCircleRead(&left);
     hidCstickRead(&c); /* zeros on an old 3DS */
     out->held = 0;
@@ -189,6 +207,14 @@ int xd_host_is_code(const void* p) {
     MemInfo memory;
     PageInfo page;
     return R_SUCCEEDED(svcQueryMemory(&memory, &page, (u32)p)) && (memory.perm & MEMPERM_EXECUTE);
+}
+
+size_t xd_host_readable(const void* p, size_t most) {
+    MemInfo memory;
+    PageInfo page;
+    if (R_FAILED(svcQueryMemory(&memory, &page, (u32)p)) || !(memory.perm & MEMPERM_READ)) return 0;
+    size_t left = memory.base_addr + memory.size - (u32)p;
+    return left < most ? left : most;
 }
 
 void xd_host_log(const char* text) {

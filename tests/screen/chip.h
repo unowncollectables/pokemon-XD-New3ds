@@ -31,7 +31,6 @@ Shown screen();
 // A target or texture in video memory, row 0 at t = 0.
 std::vector<Pixel> texture(const C3D_Tex& t);
 
-extern float listUse;                       // what C3D_GetCmdBufUsage says
 extern size_t videoMemoryInUse;
 extern bool filters;                        // off: textures unsmoothed, as in Azahar's software renderer
 // `mixed`: draws with textures from both kinds of memory at once.

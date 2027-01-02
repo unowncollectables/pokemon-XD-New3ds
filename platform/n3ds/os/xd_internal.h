@@ -44,8 +44,7 @@ void xd_pad_retrace(int64_t now);
 int64_t xd_pad_due(void);
 void xd_pad_run(int64_t now);
 
-/* Lines in the log, with the time: anything, a file the game asked for, and every refresh of the screen. */
-void xd_progress_line(const char* kind, const char* text);
+/* Lines in the log, with the time, beside xd_progress_line: a file the game asked for, and every refresh of the screen. */
 void xd_progress_file(const char* path, int found);
 void xd_progress_refresh(int picture); /* nonzero: with a new picture of the game */
 

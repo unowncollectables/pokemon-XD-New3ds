@@ -42,7 +42,7 @@ int main(void) {
              (unsigned)(envGetHeapSize() >> 10), (unsigned)(envGetLinearHeapSize() >> 10), (unsigned)(linearSpaceFree() >> 10));
     if (!new3ds) xd_fatal("This port needs a New 3DS");
     check_odd_addresses();
-    xd_config config = {.save_dir = FOLDER "/save"};
+    xd_config config = {.save_dir = FOLDER "/save", .presses = FOLDER "/presses.txt"};
     /* An extracted disc in .../game, or one image file beside it. */
     static const char* const images[] = {FOLDER "/game.iso", FOLDER "/game.ciso", FOLDER "/game.gcm"};
     FS_Archive sd;
@@ -56,6 +56,15 @@ int main(void) {
         break;
     }
     OSReport("start: odd addresses can be read; the disc is looked for in %s\n", config.game_image ? config.game_image : config.game_dir);
+    /* Said now, because the game needs it only after its first screen. Some launchers hand the
+     * same program over without a file, so only the sound's own start can tell for sure. */
+    Handle firmware;
+    if (R_SUCCEEDED(FSUSER_OpenFile(&firmware, sd, fsMakePath(PATH_ASCII, "/3ds/dspfirm.cdc"), FS_OPEN_READ, 0))) {
+        FSFILE_Close(firmware);
+        OSReport("start: the sound chip's program is there, /3ds/dspfirm.cdc\n");
+    } else {
+        OSReport("start: /3ds/dspfirm.cdc is not there; the sound will need it\n");
+    }
     xd_system_init(&config);
     OSReport("start: the system part is ready, now the game's own main\n");
     /* Without one of them a movie still plays right, but slowly. */

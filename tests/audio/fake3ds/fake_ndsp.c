@@ -38,7 +38,8 @@ static void die(const char *why) { printf("FAIL the chip was given %s\n", why); 
 static u8 linear[32 << 20] __attribute__((aligned(128)));
 static u8 clean[(32 << 20) / 8];
 static size_t used;
-void *linearAlloc(size_t n) { void *p = linear + used; used += (n + 127) & ~(size_t)127; if (used > sizeof linear) die("too much memory"); return p; }
+int fake_memory = -1;
+void *linearAlloc(size_t n) { if (fake_memory == 0) return NULL; if (fake_memory > 0) fake_memory--; void *p = linear + used; used += (n + 127) & ~(size_t)127; if (used > sizeof linear) die("too much memory"); return p; }
 void linearFree(void *p) { (void)p; }
 Result DSP_FlushDataCache(const void *p, u32 n)
 {
@@ -57,8 +58,10 @@ static void check(const ndspWaveBuf *b, u32 bytes)
 /* ---- channels ---- */
 static pthread_mutex_t chip = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
 #define LOCKED(...) do { pthread_mutex_lock(&chip); __VA_ARGS__; pthread_mutex_unlock(&chip); } while (0)
-Result ndspInit(void) { return 0; }
-void ndspExit(void) { memset(ch, 0, sizeof ch); }
+Result fake_init;
+int fake_open, fake_dead;
+Result ndspInit(void) { if (!R_FAILED(fake_init)) fake_open++; return fake_init; }
+void ndspExit(void) { fake_open--; memset(ch, 0, sizeof ch); }
 void ndspSetCallback(void (*f)(void *), void *u) { callback = f; callback_user = u; }
 void ndspSetOutputMode(ndspOutputMode m) { (void)m; }
 void ndspChnWaveBufClear(int c) { LOCKED(for (; ch[c].head; ch[c].head = ch[c].head->next) ch[c].head->status = NDSP_WBUF_DONE; ch[c].on = 0; ch[c].pos = 0); }
@@ -153,7 +156,7 @@ Thread threadCreate(void (*f)(void *), void *a, size_t stack, int prio, int core
 {
     Thread t;
     (void)stack, (void)prio, (void)detached;
-    if (core == fake_refuse_core) return NULL;
+    if (core == fake_refuse_core || fake_refuse_core == -1) return NULL;
     t = malloc(sizeof *t);
     t->f = f; t->a = a; alive = 1;
     pthread_create(&t->t, NULL, enter, t);
@@ -164,4 +167,5 @@ void threadFree(Thread t) { free(t); }
 void RecursiveLock_Init(RecursiveLock *l) { pthread_mutexattr_t a; pthread_mutexattr_init(&a); pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE); pthread_mutex_init(&l->m, &a); }
 void RecursiveLock_Lock(RecursiveLock *l) { pthread_mutex_lock(&l->m); }
 void RecursiveLock_Unlock(RecursiveLock *l) { pthread_mutex_unlock(&l->m); }
+void svcSleepThread(s64 ns) { (void)ns; if (!fake_dead) fake_frame(); }
 u64 svcGetSystemTick(void) { static u64 t; return t += 1000; }

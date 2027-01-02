@@ -7,9 +7,13 @@
 #include <stddef.h>
 #include <stdint.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
-typedef int8_t s8; typedef int16_t s16; typedef int32_t s32;
+typedef int8_t s8; typedef int16_t s16; typedef int32_t s32; typedef int64_t s64;
 typedef s32 Result;
 #define R_FAILED(r) ((r) < 0)
+/* a code is made of a level (27 up), a summary (21 up), a module (10 up) and a description */
+#define R_SUMMARY(r) (((r) >> 21) & 0x3F)
+#define R_MODULE(r) (((r) >> 10) & 0xFF)
+enum { RS_NOTFOUND = 4, RM_DSP = 41 };
 #define U64_MAX UINT64_MAX
 #define SYSCLOCK_ARM11 268111856.0
 #define NDSP_SAMPLE_RATE (SYSCLOCK_ARM11 / 2 / 4096)
@@ -35,6 +39,7 @@ void ndspChnWaveBufClear(int c); void ndspChnWaveBufAdd(int c, ndspWaveBuf *b);
 Result DSP_FlushDataCache(const void *p, u32 n);
 void *linearAlloc(size_t n); void linearFree(void *p);
 u64 svcGetSystemTick(void);
+void svcSleepThread(s64 ns);
 
 typedef struct { int on; } LightEvent;
 enum { RESET_ONESHOT };
@@ -48,7 +53,11 @@ Result threadJoin(Thread t, u64 timeout); void threadFree(Thread t);
 /* for the test */
 typedef struct { s16 *pcm; u32 n, cap, first_frame; int started; float mix[12]; } FakeTape; /* what a channel has played, stereo or mono, before resampling */
 extern FakeTape fake_tape[24];
-extern int fake_refuse_core;     /* threadCreate fails for this core */
+extern int fake_refuse_core;     /* threadCreate fails for this core; -1: for all */
+extern Result fake_init;         /* what ndspInit says */
+extern int fake_dead;            /* the chip gives no frames */
+extern int fake_memory;          /* how many more times linearAlloc works, below 0 always */
+extern int fake_open;            /* ndspInit less ndspExit */
 extern u32 fake_dry;             /* times a playing channel ran out */
 void fake_frame(void);           /* one frame of the chip, 160 of its own samples */
 #endif

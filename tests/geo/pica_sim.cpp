@@ -1,5 +1,7 @@
 #include "pica_sim.h"
 
+#include "command_list.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -423,20 +425,27 @@ int GSPGPU_FlushDataCache(const void* p, u32 n) {
 
 // ---- Registers ----
 
-C3D_AttrInfo* C3D_GetAttrInfo() { return &now_.attr; }
-C3D_BufInfo* C3D_GetBufInfo() { return &now_.buf; }
-void AttrInfo_Init(C3D_AttrInfo* a) { a->count = 0; }
+C3D_AttrInfo* C3D_GetAttrInfo() { touch(kAttributes); return &now_.attr; }
+C3D_BufInfo* C3D_GetBufInfo() { touch(kBuffers); return &now_.buf; }
+void C3D_SetAttrInfo(C3D_AttrInfo* a) { *C3D_GetAttrInfo() = *a; }
+void C3D_SetBufInfo(C3D_BufInfo* b) { *C3D_GetBufInfo() = *b; }
+// Member by member: the program compares the whole of it, and as in the library no byte of it is left to chance.
+static void attribute(C3D_AttrInfo* a, int reg, bool fixed, GPU_FORMATS f, int comps) {
+  auto& n = a->a[a->count];
+  n.reg = reg; n.fixed = fixed; n.fmt = f; n.comps = comps;
+}
+void AttrInfo_Init(C3D_AttrInfo* a) { memset(static_cast<void*>(a), 0, sizeof *a); }
 int AttrInfo_AddLoader(C3D_AttrInfo* a, int reg, GPU_FORMATS f, int comps) {
   if (a->count >= 12) { problem("more than 12 attributes"); return -1; }
-  a->a[a->count] = {reg, false, f, comps};
+  attribute(a, reg, false, f, comps);
   return a->count++;
 }
 int AttrInfo_AddFixed(C3D_AttrInfo* a, int reg) {
   if (a->count >= 12) { problem("more than 12 attributes"); return -1; }
-  a->a[a->count] = {reg, true, GPU_FLOAT, 4};
+  attribute(a, reg, true, GPU_FLOAT, 4);
   return a->count++;
 }
-void C3D_FixedAttribSet(int id, float x, float y, float z, float w) { float* f = now_.fixedAttr[id]; f[0] = x; f[1] = y; f[2] = z; f[3] = w; }
+void C3D_FixedAttribSet(int id, float x, float y, float z, float w) { touchFixed(id); float* f = now_.fixedAttr[id]; f[0] = x; f[1] = y; f[2] = z; f[3] = w; }
 void BufInfo_Init(C3D_BufInfo* b) { b->count = 0; }
 int BufInfo_Add(C3D_BufInfo* b, const void* d, ptrdiff_t stride, int attribs, u64 perm) {
   if (b->count >= 12) { problem("more than 12 buffers"); return -1; }
@@ -448,30 +457,45 @@ int BufInfo_Add(C3D_BufInfo* b, const void* d, ptrdiff_t stride, int attribs, u6
 namespace { C3D_FVec written[96]; }
 C3D_FVec* C3D_FVUnifWritePtr(GPU_SHADER_TYPE, int loc, int n) {
   if (loc < 0 || loc + n > 96) { problem("uniform write out of range"); loc = 0; }
+  touchVec(loc, n);
   return written + loc;
 }
+void C3D_FVUnifSet(GPU_SHADER_TYPE t, int loc, float x, float y, float z, float w) {
+  C3D_FVec* v = C3D_FVUnifWritePtr(t, loc, 1);
+  v->x = x; v->y = y; v->z = z; v->w = w;
+}
+void C3D_IVUnifSet(GPU_SHADER_TYPE, int loc, int x, int y, int z, int) { sim::setLoop(loc, x, y, z); }
 void sim::setLoop(int loc, int times, int first, int step) {
   if (loc < 0x60 || loc > 0x63) { problem("integer uniform out of range"); return; }
+  touchInteger(loc - 0x60);
   int* l = now_.loop[loc - 0x60];
   l[0] = times; l[1] = first; l[2] = step;
 }
 void C3D_BoolUnifSet(GPU_SHADER_TYPE, int loc, bool v) {
   if (loc < 0x68 || loc > 0x77) { problem("bool uniform out of range"); return; }
+  touch(kSwitches);
   now_.boolUnif[loc - 0x68] = v;
 }
-void C3D_BindProgram(shaderProgram_s*) {}
+void C3D_BindProgram(shaderProgram_s*) {
+  static bool one;
+  if (!one) touch(kProgram | kAttributes);
+  one = true;
+  touch(kSwitches);
+}
 void C3D_SetViewport(u32 x, u32 y, u32 w, u32 h) {
+  touch(kViewport | kScissor);
   Draw& d = now_.rest;
   d.vx = int(x); d.vy = int(y); d.vw = int(w); d.vh = int(h);
   d.scissorOn = false;
 }
 void C3D_SetScissor(GPU_SCISSORMODE m, u32 l, u32 t, u32 r, u32 b) {
+  touch(kScissor);
   Draw& d = now_.rest;
   d.scissorOn = m == GPU_SCISSOR_NORMAL;
   d.sx0 = int(l); d.sy0 = int(t); d.sx1 = int(r); d.sy1 = int(b);
 }
-void C3D_CullFace(GPU_CULLMODE c) { now_.rest.cull = c; }
-void C3D_DepthMap(bool z, float s, float o) { now_.rest.wBuffer = !z; now_.rest.depthScale = f24(s); now_.rest.depthOffset = f24(o); }
+void C3D_CullFace(GPU_CULLMODE c) { touch(kEffect); now_.rest.cull = c; }
+void C3D_DepthMap(bool z, float s, float o) { touch(kEffect); now_.rest.wBuffer = !z; now_.rest.depthScale = f24(s); now_.rest.depthOffset = f24(o); }
 
 namespace {
 // Runs the shader on the vertices of one draw.
@@ -507,6 +531,7 @@ std::function<void(std::function<Draw()>)> sim::later;
 
 void C3D_DrawElements(GPU_Primitive_t, int count, int type, const void* indices) {
   if (type != C3D_UNSIGNED_SHORT) problem("index type");
+  listDraw();
   for (int i = 0; i < 96; i++) { const C3D_FVec& u = written[i]; float* f = now_.unif[i]; f[0] = f24(u.x); f[1] = f24(u.y); f[2] = f24(u.z); f[3] = f24(u.w); }
   if (!sim::later) { draws.push_back(run(now_, count, indices)); return; }
   auto taken = std::make_shared<State>(now_);

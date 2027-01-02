@@ -8,6 +8,7 @@
 
 #include <vector>
 
+#include "cmd_room.h"
 #include "geo_batch.h"
 
 namespace xdgeo {
@@ -18,7 +19,8 @@ class GeoCitro3d {
   bool init(const void* shbin, u32 size);
   void exit();
 
-  // Call right after C3D_FrameBegin: memory used for one-off data two frames ago is free again.
+  // Call right after C3D_FrameBegin: memory used for one-off data two frames ago is free again,
+  // and everything is sent to the chip anew with the next draw.
   void beginFrame();
   // Returns false (and draws nothing) when linear memory ran out.
   // `colors`, if given, are finished ones, 4 numbers of 0..1 a vertex of the batch;
@@ -33,13 +35,16 @@ class GeoCitro3d {
   // Texture unit 0 has to be in projection mode for the batch just given to draw().
   static bool wantsProjection(const DrawBatch& b) { return b.tex[0].mode != TexUnit::Off && b.tex[0].projective; }
 
+  CommandRoom commands;
   u32 failedDraws = 0;
   size_t linearInMeshes = 0;
 
  private:
   struct GpuMesh { u8* mem; u32 bytes; u32 indexAt; u32 serial; };
   struct Chunk { u8* mem; u32 size, used; };
-  void* scratch(u32 bytes);
+  u8* scratch(u32 bytes);
+  u8* piece(u32 bytes);
+  void allFree();
   const GpuMesh* upload(const Mesh& m);
   void setAttributes(const DrawBatch& b, const u8* base, float* const cpu[kTexUnits], const float* colors);
   void setUniforms(const DrawBatch& b);

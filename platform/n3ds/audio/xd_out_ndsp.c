@@ -40,6 +40,7 @@ static volatile int s_quit;
 static void (*s_want)(void);
 static int s_core;
 static u64 s_time_sum, s_time_worst;
+static u32 s_time_since; /* the last xd_sound_time; in ticks of the processor's clock / 64 */
 static unsigned s_blocks, s_late;
 
 /* A buffer in a queue, with the decoder state that goes with it. */
@@ -342,6 +343,7 @@ static void run(void *unused)
             next = (next + 1) % BLOCKS;
             spent = svcGetSystemTick() - t;
             s_time_sum += spent;
+            __atomic_fetch_add(&s_time_since, (u32)(spent / 64), __ATOMIC_RELAXED);
             if (spent > s_time_worst) s_time_worst = spent;
             s_blocks++;
         }
@@ -352,13 +354,43 @@ static void run(void *unused)
     }
 }
 
-int xd_out_start(void (*want_ticks)(void))
+static unsigned s_result;
+unsigned xd_out_result(void) { return s_result; }
+
+static volatile int s_alive;
+static void alive(void *unused) { (void)unused; s_alive = 1; }
+
+static XdOutStart give_up(XdOutStart why)
+{
+    ndspSetCallback(NULL, NULL);
+    ndspExit();
+    if (s_pcm) linearFree(s_pcm);
+    if (s_tails) linearFree(s_tails);
+    s_pcm = NULL, s_tails = NULL;
+    return why;
+}
+
+XdOutStart xd_out_start(void (*want_ticks)(void))
 {
     int i;
-    if (R_FAILED(ndspInit())) return -1;
+    const Result r = ndspInit();
+    s_result = 0;
+    if (R_FAILED(r)) {
+        /* libctru has looked for the file on the SD card and for what a launcher may have handed
+         * over. It gives this one code when it has neither, or cannot read it. */
+        s_result = (unsigned)r;
+        return R_MODULE(r) == RM_DSP && R_SUMMARY(r) == RS_NOTFOUND ? XD_OUT_NO_PROGRAM : XD_OUT_REFUSED;
+    }
+    /* ndspInit also says yes when its own thread could not be made. The chip's frames tell: one
+     * comes every 5 ms. */
+    s_alive = 0;
+    ndspSetCallback(alive, NULL);
+    for (i = 0; i < 200 && !s_alive; i++) svcSleepThread(5 * 1000 * 1000LL);
+    if (!s_alive) return give_up(XD_OUT_SILENT);
+    ndspSetCallback(NULL, NULL);
     s_pcm = linearAlloc(BLOCKS * XD_TICK_SAMPLES * 4);
     s_tails = linearAlloc(CHANNELS * MUSIC_BUFS * 32);
-    if (!s_pcm || !s_tails) return -1;
+    if (!s_pcm || !s_tails) return give_up(XD_OUT_MEMORY);
     memset(s_pcm, 0, BLOCKS * XD_TICK_SAMPLES * 4);
     memset(s_block, 0, sizeof s_block);
     for (i = 0; i < BLOCKS; i++) {
@@ -378,9 +410,9 @@ int xd_out_start(void (*want_ticks)(void))
         s_core = -2; /* the program's default core */
         s_thread = threadCreate(run, NULL, STACK, xd_out_priority, s_core, false);
     }
-    if (!s_thread) return -1;
+    if (!s_thread) return give_up(XD_OUT_THREAD);
     ndspSetCallback(frame, NULL);
-    return 0;
+    return XD_OUT_OK;
 }
 
 void xd_out_stop(void)
@@ -395,6 +427,7 @@ void xd_out_stop(void)
     ndspExit();
     linearFree(s_pcm);
     linearFree(s_tails);
+    s_pcm = NULL, s_tails = NULL;
 }
 
 void xd_out_lock(void) { lock(); }
@@ -408,4 +441,8 @@ void xd_out_stats(XdOutStats *s)
     s->late = s_late;
     s->worst_ms_x100 = (unsigned)((double)s_time_worst * ms * 100.0);
     s->mean_ms_x100 = s_blocks ? (unsigned)((double)s_time_sum * ms * 100.0 / s_blocks) : 0;
+}
+
+unsigned xd_sound_time(void) {
+    return (unsigned)((u64)__atomic_exchange_n(&s_time_since, 0, __ATOMIC_RELAXED) * 64 * 100000 / SYSCLOCK_ARM11);
 }

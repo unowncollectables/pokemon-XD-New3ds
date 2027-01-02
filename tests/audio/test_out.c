@@ -134,6 +134,30 @@ int main(void)
         CHECK(xd_music_open(&m, &info, 0, slot, linearAlloc(XD_MUSIC_SLOTS * 2 * xd_music_slot_bytes(slot)), read_later, NULL) == 0, "song opened");
     }
 
+    /* What can go wrong, each with its own answer and nothing left open. */
+    {
+        const Result not_found = (Result)(27u << 27 | 4u << 21 | 41u << 10 | 1018u), other = (Result)(27u << 27 | 7u << 21 | 41u << 10 | 1u),
+                     elsewhere = (Result)(27u << 27 | 4u << 21 | 6u << 10 | 1018u);
+        fake_init = not_found;
+        CHECK(xd_out_start(want) == XD_OUT_NO_PROGRAM && xd_out_result() == (unsigned)not_found, "no dspfirm.cdc: result %08X", xd_out_result());
+        fake_init = other;
+        CHECK(xd_out_start(want) == XD_OUT_REFUSED && xd_out_result() == (unsigned)other, "refused for another reason: result %08X", xd_out_result());
+        fake_init = elsewhere;
+        CHECK(xd_out_start(want) == XD_OUT_REFUSED, "something else not found is not taken for dspfirm.cdc");
+        fake_init = 0;
+        fake_dead = 1;
+        CHECK(xd_out_start(want) == XD_OUT_SILENT && !xd_out_result(), "the chip gives no frames");
+        fake_dead = 0;
+        for (i = 0; i < 2; i++) {
+            fake_memory = (int)i;
+            CHECK(xd_out_start(want) == XD_OUT_MEMORY, "no memory for buffer %u", i + 1);
+        }
+        fake_memory = -1;
+        fake_refuse_core = -1;
+        CHECK(xd_out_start(want) == XD_OUT_THREAD, "no thread");
+        CHECK(fake_open == 0, "every one of them closed the chip again");
+    }
+
     fake_refuse_core = 2;
     xd_sound_init(xd_out_chip(), NULL, NULL);
     CHECK(xd_out_start(want) == 0 && xd_out_core() == -2, "output started, on the default core when the wanted one is refused");

@@ -8,9 +8,9 @@
 using namespace xdgx;
 
 static bool switches[16];
-void C3D_BoolUnifSet(GPU_SHADER_TYPE, int l, bool v) { switches[l] = v; }
+void C3D_BoolUnifSet(GPU_SHADER_TYPE, int l, bool v) { switches[l - 0x68] = v; }
 s8 shaderInstanceGetUniformLocation(shaderInstance_s*, const char* n) {
-  static const struct { const char* n; int at; } t[] = {{"lacc0", 74}, {"lmat0", 75}, {"lbase", 76}, {"lm0", 77}, {"lm1", 78}, {"lselp", 79}, {"lselq", 80}, {"lt", 81}, {"ldirs", 0}, {"lspecs", 1}, {"lfulls", 2}, {"lhasdir", 10}, {"lhasspec", 11}, {"lhasfull", 12}, {"lmatvtx", 13}, {"lspeca", 14}};
+  static const struct { const char* n; int at; } t[] = {{"lacc0", 74}, {"lmat0", 75}, {"lbase", 76}, {"lm0", 77}, {"lm1", 78}, {"lselp", 79}, {"lselq", 80}, {"lt", 81}, {"ldirs", 0x60}, {"lspecs", 0x61}, {"lfulls", 0x62}, {"lhasdir", 0x72}, {"lhasspec", 0x73}, {"lhasfull", 0x74}, {"lmatvtx", 0x75}, {"lspeca", 0x76}};
   for (auto& e : t) if (!strcmp(e.n, n)) return s8(e.at);
   return -1;
 }

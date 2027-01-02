@@ -15,6 +15,7 @@ typedef struct xd_config {
     const char* game_dir;  /* folder with the player's extracted disc (sys/ and files/), or NULL */
     const char* game_image; /* or one .iso, .gcm or .ciso file */
     const char* save_dir;  /* folder for the memory card and settings */
+    const char* presses;   /* a file with presses for a test run, or NULL; it needn't be there */
     unsigned arena_bytes;  /* heap handed to the game, 0 = default (24 MB) */
 } xd_config;
 /* Call once, before anything from the game runs. Stops with a message the
@@ -26,6 +27,29 @@ void xd_system_init(const xd_config* config);
 void xd_fatal(const char* fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 /* For a function that is not written yet. */
 #define XD_MISSING(what) xd_fatal("%s is not written yet (%s)", __func__, what)
+
+/* A line in the log with the time: "kind: 1.234 s, text". Game thread only. */
+void xd_progress_line(const char* kind, const char* text);
+/* The renderer has finished a picture with this much in perspective. */
+void xd_progress_picture(unsigned models);
+
+/* What the game's thread spends its time on, for the log's "speed:" lines. xd_time_in gives the
+ * part it was in before; hand that back at the end. Not from other kernel threads. */
+enum { XD_TIME_GAME, XD_TIME_DRAWING, XD_TIME_TEXTURES, XD_TIME_MOVIE, XD_TIME_CHIP, XD_TIME_FREE, XD_TIME_PARTS };
+int xd_time_in(int part);
+/* The graphics part sets this: is the chip still at work? Waiting then counts as waiting for it. */
+extern int (*xd_chip_busy)(void);
+/* For the log: what the chip had to do since the last time this was asked. */
+typedef struct xd_chip_work {
+    unsigned draws;    /* all of them */
+    unsigned kilobytes; /* of commands, in the largest picture */
+    unsigned lists;    /* that they were in */
+    unsigned waits;    /* times that a picture had to wait for the chip in its middle */
+} xd_chip_work;
+extern void (*xd_chip_asked)(xd_chip_work* work);
+/* From the sound part, if there is one: how long its own thread has mixed since the last call,
+ * in hundredths of a millisecond. That runs beside the game and is in none of the parts above. */
+unsigned xd_sound_time(void);
 
 /* ---- interrupts ------------------------------------------------------- */
 /* The game runs on one kernel thread. "Interrupts" are functions run on that

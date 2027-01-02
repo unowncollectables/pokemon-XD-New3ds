@@ -23,10 +23,10 @@ don't open issues asking for game files, and don't attach any.
 | `platform/n3ds/compat/` | [Exact math](docs/exact-math.md): which of the game's sums must match the GameCube bit for bit, and how | Tested on a PC. Built with devkitARM, never run on a 3DS |
 | `platform/n3ds/` `os/`, `vi/`, `pad/`, `si/`, `dvd/`, `ar/`, `card/`, `hooks/` | [System layer](docs/system.md): threads, memory, time, screen timing, controls, disc files and memory cards, as the game expects them | Tested on a PC, with the game's own thread, file and save code too. In the emulator Azahar its 3DS side starts, reads the disc and runs the game's first steps |
 | `platform/n3ds/card/` | [Saves](docs/saves.md): keeps the game's save in the GameCube's byte order on the card, so that it also loads there and in Dolphin | Tested on a PC with made-up saves, read by the game's own save code. American version only. Never tried with a real save, a GameCube or Dolphin |
-| `platform/n3ds/tables/` | [Data tables](docs/tables.md): turns the game's Pokemon, move, item, battle, room and sound tables into the 3DS's byte order | Tested on a PC with made-up tables, read by the game's own code. Not yet done with the real disc |
+| `platform/n3ds/tables/` | [Data tables](docs/tables.md): turns the game's Pokemon, move, item, battle, room and sound tables into the 3DS's byte order | Tested on a PC with made-up tables, read by the game's own code. In the emulator Azahar 61 tables of the real disc were converted |
 | `platform/n3ds/audio/` | [Sound](docs/audio.md): decoder, 64-voice mixer, music player, 3DS output, and the layer that puts the game's own sound library on top | Tested on a PC, with that library playing made-up sounds. Never heard on a 3DS |
 | `platform/n3ds/movie/` | [Movies](docs/movies.md): picture and sound decoder, on the extra core, the 3DS's color converter, and the drawing | Tested on a PC with made-up movies: under the game's own movie player, and drawn on a simulated 3DS screen. Built with devkitARM, never run on a 3DS |
-| `pokemon_xd` | [The 3DS program](docs/game-program.md): everything above linked with the game's source from the player's own checkout | Built with devkitARM. In the emulator Azahar, with the player's own disc, the game's first screen shows. It then stopped while loading the game's tables; that is fixed and not tried again yet |
+| `pokemon_xd` | [The 3DS program](docs/game-program.md): everything above linked with the game's source from the player's own checkout | Built with devkitARM. In the emulator Azahar, with the player's own disc, it runs through the logos to the title, New Game and the name. It then stopped in the opening; that is fixed and not tried again yet. On a PC, with a made-up disc, it goes on to a first room to walk in. Not yet known with the real disc: anything after the name, and whether sound is heard |
 | `tools/xd_movie_check/` | PC program that reports on the movies in the player's own files | Tested on made-up files only |
 | `tools/xd_texconv/` | PC program that converts textures ahead of time from the player's own files | Tested on made-up files only |
 | `tools/xd_saveconv.c` | PC program that shows and converts a save, and moves it onto or off a memory card file | Tested on made-up files only |
@@ -57,7 +57,7 @@ On Windows with devkitPro's 3DS tools, `tools/build-3ds.ps1` builds the same tre
 3DS. The 3DS programs so far are two tests that check their own pixels: one of made-up colors, one of a made-up room.
 With `-Decomp` and the path of a checkout, it also builds [the program with the game in it](docs/game-program.md).
 devkitARM builds all three. In the emulator Azahar both tests pass, in software and with OpenGL (Jan 1, 2027). The program
-with the game starts there and ran into [a crash that is fixed now](docs/game-program.md#the-first-crash); it waits for the next try.
+with the game runs there [to the title, New Game and the start of the opening](docs/game-program.md). [Presses from a file](docs/presses.md) can take it further with nobody at the buttons.
 
 ## Rules for this repository
 

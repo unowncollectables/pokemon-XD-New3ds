@@ -6,8 +6,9 @@
 
 namespace {
 
-// Room for the chip's own commands, for each of two pictures.
+// The first piece of memory for the chip's commands; see cmd_room.h for what comes after it.
 constexpr size_t kCommandBytes = 0x80000;
+static_assert(kCommandBytes / 4 > xdgeo::CommandRoom::kDraw + xdgeo::CommandRoom::kEnd, "any draw fits an empty list");
 
 std::unique_ptr<xdr::Renderer> s_renderer;
 
@@ -36,11 +37,21 @@ extern "C" void xd_graphics_start(void) {
   xd_video_present = present;
   xd_video_black = black;
   xd_memory_written = written;
+  xd_chip_busy = []() -> int { return xdr::Renderer::busy(); };
+  xd_chip_asked = [](xd_chip_work* w) {
+    static uint32_t drawn;
+    auto& most = s_renderer->gpu.commands.most;
+    *w = {s_renderer->stats.passes - drawn, (most.words + 255) / 256, most.lists, most.waits};
+    drawn = s_renderer->stats.passes;
+    most = {0, 0, 0};
+  };
 }
 
 void xd_graphics_stop() {
   if (!s_renderer) return;
   xd_memory_written = nullptr;
+  xd_chip_busy = nullptr;
+  xd_chip_asked = nullptr;
   xd_video_present = nullptr;
   xd_video_black = nullptr;
   xd_movie_wait = nullptr;

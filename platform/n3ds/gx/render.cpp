@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include <xd_host.h>
+#include <xd_system.h>
 
 using namespace xdgeo;
 using namespace xdgx;
@@ -12,6 +14,13 @@ using namespace xd::tex;
 namespace xdr {
 
 namespace {
+
+// Time spent here is not the game's; see xd_time_in.
+struct Timed {
+  int was;
+  explicit Timed(int part) : was(xd_time_in(part)) {}
+  ~Timed() { xd_time_in(was); }
+};
 
 uint32_t bits(uint32_t v, int at, int n) { return v >> at & ((1u << n) - 1); }
 
@@ -100,6 +109,11 @@ bool Renderer::init(const void* shader, uint32_t bytes, const RenderConfig& conf
   screen.onDrop = [this](const void* key) { textures->setCopy(key, 0, 0, 0, nullptr); };
   textures = std::make_unique<TextureCache>(memory_, config_.textures);
   front.batches.config.target = screen.target();
+  // When the chip has to start before the frame is complete, the textures it needs have to be there.
+  gpu.commands.aroundWait = [this](bool before) {
+    if (before) { textures->commit(); waitedFrom_ = xd_time_in(XD_TIME_CHIP); }
+    else xd_time_in(waitedFrom_);
+  };
   s_sent = 0;
   s_done = 0;
   gspSetEventCallback(GSPGPU_EVENT_PPF, pictureDone, nullptr, false);
@@ -134,7 +148,10 @@ void Renderer::forgetState() {
 void Renderer::openFrame(bool newPicture) {
   if (open_) return;
   if (newPicture && config_.betweenFrames) config_.betweenFrames();
-  C3D_FrameBegin(0);  // the chip is done with the last frame from here on
+  {
+    Timed t(XD_TIME_CHIP);
+    C3D_FrameBegin(0);  // the chip is done with the last frame from here on
+  }
   frame_++;
   gpu.beginFrame();
   textures->beginFrame(textures->frame());
@@ -145,24 +162,60 @@ void Renderer::openFrame(bool newPicture) {
   stats.frames++;
 }
 
+// What a player would miss, or see differently, goes into the log: now and then, and only when
+// there was more of it.
+void Renderer::report() {
+  static Stats last;
+  static int64_t next;
+  const int64_t now = xd_host_ticks();
+  if (now < next) return;
+  next = now + 5 * int64_t(XD_TICKS_PER_SEC);
+  const uint32_t lost = stats.noPlan + stats.noState + stats.noTexture + stats.noMemory;
+  const uint32_t other = stats.warpFlat + stats.depthTexture + stats.copyRepeat;
+  if (lost != last.noPlan + last.noState + last.noTexture + last.noMemory) {
+    char text[200];
+    snprintf(text, sizeof text, "left out since the start: %u draws of %u (material %u, blending %u, texture %u, memory %u)",
+             unsigned(lost), unsigned(stats.draws + stats.noPlan + stats.noState), unsigned(stats.noPlan), unsigned(stats.noState), unsigned(stats.noTexture),
+             unsigned(stats.noMemory));
+    xd_progress_line("picture", text);
+  }
+  if (other != last.warpFlat + last.depthTexture + last.copyRepeat) {
+    char text[160];
+    snprintf(text, sizeof text, "drawn differently since the start: %u (bent by a texture %u, depth in a texture %u, repeated copy %u)", unsigned(other),
+             unsigned(stats.warpFlat), unsigned(stats.depthTexture), unsigned(stats.copyRepeat));
+    xd_progress_line("picture", text);
+  }
+  last = stats;
+}
+
 void Renderer::submit(const CopyOrder* picture) {
-  textures->commit();
+  {
+    Timed t(XD_TIME_TEXTURES);
+    textures->commit();
+  }
   const bool sent = picture && screen.sendPicture(textureAddress(picture->address));
   if (picture && !sent) stats.noMemory++;
   if (sent) s_sent++;
   screen.tellFrame();
+  gpu.commands.count();
   C3D_FrameEnd(GX_CMDLIST_FLUSH);  // everything else that the chip reads has been flushed where it was made
   open_ = false;
   front.endFrame();
+  if (!picture) return;
+  xd_progress_picture(stats.models - models_);
+  models_ = stats.models;
+  report();
 }
 
 void Renderer::play(const uint8_t* commands, uint32_t bytes) {
+  Timed t(XD_TIME_DRAWING);
   front.reader.feed(commands, bytes);
   // The next piece may come after the game has changed what these draws use.
   front.flush();
 }
 
-bool Renderer::drawing() { return s_sent != __atomic_load_n(&s_done, __ATOMIC_ACQUIRE); }
+bool Renderer::busy() { return s_sent != __atomic_load_n(&s_done, __ATOMIC_ACQUIRE); }
+bool Renderer::drawing() { return busy(); }
 
 void Renderer::abort() { front.reader.drop(); }
 
@@ -178,6 +231,7 @@ void Renderer::waitFor(const void* texels) {
     openFrame(false);
     return;
   }
+  Timed t(XD_TIME_CHIP);
   while (drawing()) xd_host_wait(xd_host_ticks() + XD_TICKS_PER_SEC / 1000);
   kept_.clear();
 }
@@ -331,7 +385,10 @@ bool Renderer::texture(const GpuState& st, const MatTexBind& t, bool alphaRead, 
     img.tlutFormat = GxTlutFormat(bits(tlut, 10, 2) % 3);
   }
   Bound bound;
-  if (!textures->bind(img, s, alphaRead, bound)) return false;
+  {
+    Timed time(XD_TIME_TEXTURES);
+    if (!textures->bind(img, s, alphaRead, bound)) return false;
+  }
   const GpuTexture* g = bound.texture;
   if (screen.useCopy(g)) {
     if (img.order != kPlainOrder) {
@@ -497,9 +554,9 @@ bool Renderer::draw(const GpuState& st, const DrawBatch& given, int) {
   if (skip_) return false;
   const MatDraw& d = now_->list.draw[step_];
   const bool composite = d.pass == MAT_PASS_COMPOSITE;
-  if (C3D_GetCmdBufUsage() > 0.97f) { stats.listFull++; skip_ = true; }
   const DrawBatch* b = &given;
   stats.batchNotes |= given.notes;
+  if (!step_ && !given.clipSpace && !given.depth.ortho) stats.models++;
 
   if (!skip_) {
     if (d.offscreen && !onSecond_) { screen.drawOnSecond(); onSecond_ = true; }

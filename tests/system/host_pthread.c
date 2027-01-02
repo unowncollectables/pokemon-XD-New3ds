@@ -130,6 +130,16 @@ int32_t xd_host_write(xd_file* f, int64_t o, const void* s, uint32_t n) { return
 int xd_host_flush(xd_file* f) { return fdatasync(f->fd); }
 void xd_host_buttons(xd_buttons* b) { *b = (xd_buttons){0}; }
 extern const char __executable_start[], etext[];
+size_t xd_host_readable(const void* p, size_t most) {
+    /* The system looks at the address before it takes the byte. */
+    size_t n = 0;
+    int way[2];
+    char byte;
+    if (pipe(way)) return 0;
+    while (n < most && write(way[1], (const char*)p + n, 1) == 1 && read(way[0], &byte, 1) == 1) n++;
+    close(way[0]), close(way[1]);
+    return n;
+}
 int xd_host_is_code(const void* p) { return (const char*)p >= __executable_start && (const char*)p < etext; }
 void xd_host_log(const char* t) { fputs(t, stdout); }
 void xd_host_fatal(const char* t) { t_print("STOPPED: "); t_stop(t, 1); }

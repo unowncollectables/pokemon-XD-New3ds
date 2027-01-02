@@ -33,6 +33,7 @@ system_part = run_tests.layer() + [os.path.join(SYSTEM, f) for f in
 mixer = [os.path.join(AUDIO, f) for f in ("xd_adpcm.c", "xd_wave.c", "xd_voice.c", "xd_sound.c")]
 jobs = [(f, [*PORT, "-I" + SYSTEM]) for f in system_part]
 jobs += [(f, [*PORT, "-I" + os.path.join(run_tests.LAYER, "compat")]) for f in mixer]
+jobs += [(os.path.join(HERE, "..", "made_group.c"), [*PORT, "-I" + AUDIO])]
 jobs += [(f, [*flags, "-w"]) for f in library]
 jobs += [(os.path.join(AUDIO, "xd_musyx.c"), [*flags, "-Wall", "-Wextra", "-Werror"])]
 jobs += [(os.path.join(HERE, "test_library.c"),

@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "make_movie.h"
+#include "c3d_sent.h"
 #include "mat_citro3d.h"
 #include "mock_state.h"
 #include "rig.h"
@@ -23,6 +24,7 @@ void THPGXYuv2RgbSetup(void);
 void THPGXRestore(void);
 short THPGXYuv2RgbDraw(unsigned char* y, unsigned char* u, unsigned char* v, short left, short top, short width, short height, short draw_width, short draw_height);
 void OSReport(const char* text, ...) { std::printf("  report: %s\n", text); }
+extern "C" int xd_time_in(int) { return 0; }
 void xd_fatal(const char* text, ...) { std::printf("  stopped: %s\n", text); std::exit(1); }
 }
 // The commands the game writes, until they are played.
@@ -200,6 +202,7 @@ struct World final : BatchConsumer {
   void bindUnits(const GpuState&, UnitBinding[kTexUnits]) override {}
   bool draw(const GpuState&, const DrawBatch& b, int) override {
     C3D_DepthTest(true, GPU_LEQUAL, GPU_WRITEMASK(0x1F));
+    xdgx::sent::forget();
     c3d.draw(b);
     seen.push_back(b);
     return false;

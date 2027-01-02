@@ -86,6 +86,7 @@ add_library(xd_system STATIC
   platform/n3ds/os/xd_sched.c
   platform/n3ds/pad/pad.c
   platform/n3ds/pad/pad_core.c
+  platform/n3ds/pad/xd_presses.c
   platform/n3ds/si/gba.c
   platform/n3ds/vi/vi.c)
 target_include_directories(xd_system PUBLIC platform/n3ds/include)
@@ -117,6 +118,8 @@ execute_process(COMMAND ${CMAKE_COMMAND} -DSHADER=${XD_SHADER} -DLIGHT=${XD_LIGH
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   ${PROJECT_SOURCE_DIR}/tools/join_shader.cmake ${XD_SHADER} ${XD_LIGHT_SHADER})
 set(XD_GRAPHICS_FILES
+  platform/n3ds/gx/c3d_sent.cpp
+  platform/n3ds/gx/cmd_room.cpp
   platform/n3ds/gx/geo_citro3d.cpp
   platform/n3ds/gx/gfx_start.cpp
   platform/n3ds/gx/gx_fifo.cpp
@@ -261,7 +264,7 @@ if(NINTENDO_3DS)
   # Draws the game's fixed color set-ups with made-up colors and checks the pixels.
   ctr_add_shader_library(setups_v tests/materials/n3ds/setups.v.pica)
   dkp_add_embedded_binary_library(setups_shader setups_v)
-  add_executable(material_setups tests/materials/n3ds/main.cpp platform/n3ds/gx/mat_citro3d.cpp)
+  add_executable(material_setups tests/materials/n3ds/main.cpp platform/n3ds/gx/mat_citro3d.cpp platform/n3ds/gx/c3d_sent.cpp)
   target_link_libraries(material_setups PRIVATE xd_port setups_shader citro3d ctru m)
   ctr_create_3dsx(material_setups)
 
@@ -355,7 +358,10 @@ set_tests_properties(textures_second_decoder PROPERTIES FIXTURES_REQUIRED textur
 # Geometry. The 3DS part is built against stand-ins for the 3DS libraries, and
 # its draws run through a small model of the 3DS's vertex hardware.
 add_library(geometry_rig STATIC
+  platform/n3ds/gx/c3d_sent.cpp
+  platform/n3ds/gx/cmd_room.cpp
   platform/n3ds/gx/geo_citro3d.cpp
+  tests/geo/command_list.cpp
   tests/geo/pica_sim.cpp)
 target_include_directories(geometry_rig PUBLIC tests/geo tests/mock3ds)
 target_link_libraries(geometry_rig PUBLIC xd_port)
@@ -366,6 +372,7 @@ add_test(NAME geometry COMMAND test_geometry ${XD_SHADER})
 
 # Materials: colour stages, blending, lighting, fog and warps
 add_library(material_state STATIC
+  platform/n3ds/gx/c3d_sent.cpp
   platform/n3ds/gx/mat_citro3d.cpp
   tests/materials/mock_state.cpp)
 target_include_directories(material_state PUBLIC tests/materials tests/mock3ds)
@@ -395,18 +402,26 @@ add_executable(test_depth_fog tests/gx/depth_fog_test.cpp)
 target_link_libraries(test_depth_fog PRIVATE geometry_rig material_state)
 add_test(NAME depth_and_fog COMMAND test_depth_fog ${XD_SHADER})
 
+# What the draws come to in the real citro3d, if its source is there, and in the stand-in for it
+if(NOT CMAKE_CROSSCOMPILING)  # the script starts its own compiler, for a PC
+  add_test(NAME chip_commands COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/commands/run_commands.py
+    --out ${PROJECT_BINARY_DIR}/commands --shader ${XD_JOINED_SHADER})
+  set_tests_properties(chip_commands PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 # Whole pictures: from the game's drawing commands to the screen of a simulated 3DS,
 # held against a software GameCube. The start-up, the command player and the system
 # layer are the program's own; only the 3DS's libraries are stand-ins.
 add_library(simulated_3ds STATIC
   ${XD_GRAPHICS_FILES}
+  tests/geo/command_list.cpp
   tests/geo/pica_sim.cpp
   tests/screen/chip.cpp)
 target_include_directories(simulated_3ds PUBLIC tests/geo tests/materials tests/screen tests/mock3ds)
 target_link_libraries(simulated_3ds PUBLIC xd_movies texture_samples)
 add_executable(test_pictures tests/screen/test_pictures.cpp)
 target_link_libraries(test_pictures PRIVATE simulated_3ds)
-foreach(part room special limits)
+foreach(part room special limits lists)
   add_test(NAME pictures_${part} COMMAND test_pictures ${XD_JOINED_SHADER} ${part})
 endforeach()
 foreach(set RANGE 7)
@@ -617,6 +632,19 @@ if(XD_DECOMP)
     --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --start)
   set_tests_properties(pictures_game_source PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_SETUP game_start)
   set_tests_properties(start_game_source PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED game_start)
+  # The same with pictures that take longer, and with presses no longer than so many ms
+  foreach(more 22 36)
+    foreach(press 50 20)
+      add_test(NAME start_press_${press}_slower_${more} COMMAND Python3::Interpreter
+        ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+        --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --start --slow ${more} --press ${press})
+      set_tests_properties(start_press_${press}_slower_${more} PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED game_start)
+    endforeach()
+    add_test(NAME start_at_slower_${more} COMMAND Python3::Interpreter
+      ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files
+      --decomp ${XD_DECOMP} --shader ${XD_JOINED_SHADER} --start --slow ${more})
+    set_tests_properties(start_at_slower_${more} PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED game_start)
+  endforeach()
   if(XD_ARM_LINUX_GXX AND XD_QEMU_ARM)
     add_test(NAME arm11_pictures_game_source COMMAND Python3::Interpreter
       ${PROJECT_SOURCE_DIR}/tests/screen/game_source/run_game_pictures.py --work ${PROJECT_BINARY_DIR}/game-files

@@ -64,16 +64,18 @@ class Renderer final : public xdgeo::BatchConsumer, public XdGpReader {
     uint32_t frames = 0, draws = 0, passes = 0, plans = 0;
     uint32_t lightByProcessor = 0;     // draws whose light the shader could not do
     // Draws left out, by reason. All of these mean that something is missing in the picture.
-    uint32_t noPlan = 0, noState = 0, noTexture = 0, noMemory = 0, listFull = 0;
+    uint32_t noPlan = 0, noState = 0, noTexture = 0, noMemory = 0;
     // Drawn, but not as the GameCube would.
     uint32_t warpFlat = 0, depthTexture = 0, copyRepeat = 0;
     uint32_t planFail[8] = {}, stateFail[8] = {}, planFlags = 0, stateFlags = 0;
     uint32_t batchNotes = 0;
+    uint32_t models = 0;               // draws in perspective
   } stats;
 
   // ---- XdGpReader
   void play(const uint8_t* commands, uint32_t bytes) override;
   bool drawing() override;
+  static bool busy();
   void abort() override;
 
  private:
@@ -106,6 +108,7 @@ class Renderer final : public xdgeo::BatchConsumer, public XdGpReader {
   };
 
   void openFrame(bool newPicture);
+  void report();
   void submit(const CopyOrder* picture);   // null: only to get the chip going
   void copy();
   const Recipe& recipe(const xdgeo::GpuState& st);
@@ -146,6 +149,8 @@ class Renderer final : public xdgeo::BatchConsumer, public XdGpReader {
   xdgeo::DrawBatch placed_;
   bool open_ = false;                        // a frame is being recorded
   uint32_t frame_ = 0;
+  int waitedFrom_ = 0;
+  uint32_t models_ = 0;                      // stats.models at the last picture
   std::unordered_map<const void*, uint32_t> kept_;
 };
 

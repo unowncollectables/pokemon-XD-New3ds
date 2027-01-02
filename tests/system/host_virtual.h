@@ -15,6 +15,7 @@ extern int64_t vh_job_ticks;   /* how long one background job takes */
 extern int vh_fail_reads;      /* the next n reads report an error */
 extern int vh_fail_writes;
 extern int vh_quiet;           /* keep the log to ourselves */
+extern char vh_log[512];       /* the log's last line */
 extern int vh_waits;           /* calls that put the CPU to sleep */
 extern xd_buttons vh_buttons;
 extern int64_t vh_start_date;

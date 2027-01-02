@@ -418,6 +418,8 @@ static void wait_run(void) { set_state(2, 0); }
 static const XdMovieWorker s_second = {start_run, wait_run};
 
 static char s_said[200];
+int xd_time_in(int part);
+int xd_time_in(int part) { return part; }
 void OSReport(const char *text, ...)
 {
     va_list ap;

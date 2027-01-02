@@ -32,6 +32,9 @@ void xd_gp_token(uint16_t, bool) {}
 void xd_gp_finish() {}
 void xd_gp_drawn() {}
 extern "C" int64_t xd_host_ticks(void) { return int64_t(osGetTime()) * (XD_TICKS_PER_SEC / 1000); }
+extern "C" int xd_time_in(int) { return 0; }
+extern "C" void xd_progress_line(const char*, const char*) {}
+extern "C" void xd_progress_picture(unsigned) {}
 extern "C" void xd_host_wait(int64_t) { gspWaitForVBlank(); }
 
 namespace {
@@ -174,9 +177,9 @@ __attribute__((noinline)) int pictures(xdr::Renderer& renderer) {
   for (int f = 0; f < PICTURES && aptMainLoop(); f++) failed += !picture(renderer, *room, television[f & 1], f);
   const auto& n = renderer.stats;
   char line[120];
-  if (n.noPlan || n.noState || n.noTexture || n.noMemory || n.listFull) {
+  if (n.noPlan || n.noState || n.noTexture || n.noMemory) {
     failed++;
-    snprintf(line, sizeof line, "left out: plan %u state %u texture %u memory %u list %u", unsigned(n.noPlan), unsigned(n.noState), unsigned(n.noTexture), unsigned(n.noMemory), unsigned(n.listFull));
+    snprintf(line, sizeof line, "left out: plan %u state %u texture %u memory %u", unsigned(n.noPlan), unsigned(n.noState), unsigned(n.noTexture), unsigned(n.noMemory));
     say(line);
   }
   if (s_badAddresses) {

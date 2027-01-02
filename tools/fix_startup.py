@@ -4,13 +4,16 @@
     tools/fix_startup.py DECOMP            change the files in place
     tools/fix_startup.py DECOMP --check    only say whether every spot is found
 
-Two things, both for log.txt and the lower screen of the 3DS:
+Three things, all for log.txt and the lower screen of the 3DS:
 
 * In the functions the game starts with, a line in the log before every step that
   isn't repeated: the name of the function that is about to be called, and the time.
 * Where the game calls a function through a table that was filled at the start, the
   address is looked at first. A bad one stops with a message that says which table
   it was, instead of a jump to nowhere.
+
+* A line for each menu and what was chosen in it, each message, room, script, battle and
+  movie, and what the game's own log says, which the finished game throws away.
 
 What the game does stays the same. The functions called here are in
 platform/n3ds/os/xd_progress.c. Running it twice does no harm; a spot that is no
@@ -41,6 +44,40 @@ TABLES = [
     (GS + "GSgfxM/renderModule.cpp", "module->init", "set-up of a part of the picture", 1),
     (GS + "GSgfxM/render.cpp", "cur->callback", "function at the end of a picture", 1),
     (GS + "GSgfxM/token.cpp", "reg->callback", "function at a mark in the picture", 1),
+]
+# (file, a piece of text that stands there once, what comes right behind it)
+APP = "src/game/pxdvs/app/"
+NOTES = [
+    (APP + "menu/menu.cpp", "    window = windowOpen(cursor_out, menu_id, parent_id, close_flags, open_param, args);\n",
+     '    xd_note("menu", "%X opens", (unsigned)menu_id);\n'),
+    (APP + "menu/menu.cpp", "        value = windowGetValue(menu_id);\n",
+     '        xd_note("menu", "%X gives %d", (unsigned)menu_id, (int)value);\n'),
+    ("src/game/menuSub.cpp", "    windowCheckCursor(menuID, 1);\n    result = windowGetValue(menuID);\n",
+     '    xd_note("menu", "%X answers %s", (unsigned)menuID, result == 0 ? "yes" : result == 1 ? "no" : "nothing");\n'),
+    ("src/game/menuTitle.cpp", "        if (FlashSystemGetNowFrame(0x1FE03000) >= temp_r31) {\n",
+     '            xd_note("title", "is ready");\n'),
+    ("src/game/menuTitle.cpp", "        if ((s32) (windowGetKeyInfo()->trg & 0x810) != 0) {\n",
+     '            xd_note("title", "takes the button");\n'),
+    ("src/game/menuLogoDemo.cpp", "            GSmovieStop(0x7dc);\n", '            xd_note("movie", "a button ends it");\n'),
+    (APP + "hero/heroMove.cpp", "    if (HeroMove.autoEvent[0] != 0) {\n        return 0;\n    }\n",
+     "    { Vec3 here; heroMoveGetHeroPos((GSvec*)&here); xd_hero(here.x, here.z); }\n"),
+    (GS + "GSinput/GSinput.cpp", "    memcpy(&d->cur, &d->raw, sizeof(PADStatus));\n", "    if (pad == 1) xd_pad_seen();\n"),
+    (GS + "GSmsg/GSmsg.cpp", "s32 GSmsgExec(u32 key, u8 layer, u8 talkSE)\n{\n",
+     '    xd_note("text", "%X", (unsigned)key);\n'),
+    (APP + "floor/floorManager.cpp", "    m_modules->executeAll(floorDataBiosGetFloorID(floor), FLOOR_STATE_1, FLOOR_MODULE_TYPE_0, mode, -1);\n",
+     "    xd_room(floorDataBiosGetFloorID(floor), floorDataBiosGetFloorKind(floor), fsys);\n"),
+    (APP + "floor/floorManager.cpp", "    } else {\n        stack->setUpdateState(FLOOR_STATE_4);\n    }\n    floorExecFadeIn();\n",
+     "    xd_room(stack->getFloorID(), 0, 0);\n"),
+    (GS + "GSScript/tiga.cpp", "    TPCCode* code = getIdToCodeAdress(id);\n",
+     '    if (id < funcCount) xd_note("script", "%s", (const char*)funcs[id].name);\n'),
+    (GS + "GSmovie/GSmovie.cpp", "void GSmoviePlay(u32 id, s8 onMemory, s8 loop, struct GStexture* tex) {\n",
+     '    xd_note("movie", "%u", (unsigned)id);\n'),
+    (APP + "fight/fightEncount.cpp", "        PortXD_OnBattleStart(id);\n    }\n#endif\n",
+     '    xd_note("battle", "%u begins", (unsigned)id);\n'),
+    (APP + "fight/fightEncount.cpp", "    floorSetPrevFloorID(floorId);\n    GSfsysFree(0x842);\n",
+     '    xd_note("battle", "%u is over, result %u", (unsigned)id, (unsigned)fightGetFightResultId());\n'),
+    (GS + "GSlogM/GSlog.cpp", "void GSlogWrite(const char* fmt, ...) {",
+     " va_list args; va_start(args, fmt); xd_game_says(fmt, args); va_end(args); "),
 ]
 CALL = re.compile(r"^(\s*)((?:[\w.\[\]]+ = )?(?:\([^()]*\))*(\w+)\()", re.S)
 NOT_STEPS = {"if", "for", "while", "switch", "return", "sizeof"}
@@ -111,6 +148,13 @@ def main():
         spots += count
         if count != often:
             lost.append(f"{name}: {entry} is called {count} times, not {often}")
+    for name, before, note in NOTES:
+        text = load(name)
+        if text.count(before) != 1:
+            lost.append(f"{name}: {before.strip().splitlines()[0]} is there {text.count(before)} times, not once")
+        elif before + note not in text:
+            files[name] = text.replace(before, before + note)
+        spots += 1
     if lost:
         print("\n".join(lost))
         return 1

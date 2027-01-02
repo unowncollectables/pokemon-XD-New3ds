@@ -13,6 +13,7 @@
 
 #include "adpcm_encode.h"
 #include "fake_disc.h"
+#include "made_group.h"
 #include "test.h"
 #include "xd_musyx.h"
 #include "xd_out.h"
@@ -38,7 +39,9 @@ bool sndAuxCallbackShutdownReverbHI(SND_AUX_REVERBHI *rev);
 static void (*want)(void);
 static int locks;
 const XdChip *xd_out_chip(void) { return NULL; }
-int xd_out_start(void (*w)(void)) { want = w; return 0; }
+static XdOutStart outcome;
+XdOutStart xd_out_start(void (*w)(void)) { want = w; return outcome; }
+unsigned xd_out_result(void) { return 0xD880A7FA; }
 void xd_out_stop(void) { want = NULL; }
 void xd_out_lock(void) { locks++; }
 void xd_out_unlock(void) { if (--locks < 0) t_stop("FAILED: lock given back twice", 1); }
@@ -78,11 +81,6 @@ static double level(uint32_t from, uint32_t to, int side)
     for (i = from; i < to; i++) e += (double)heard[2 * i + side] * heard[2 * i + side];
     return sqrt(e / (to - from));
 }
-
-/* ---- made-up data, in the console's byte order --------------------------------------------- */
-
-static uint8_t *w16(uint8_t *p, unsigned v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; return p + 2; }
-static uint8_t *w32(uint8_t *p, unsigned v) { return w16(w16(p, v >> 16), v); }
 
 /* ---- 1: a stereo music stream, fed the way the game feeds it --------------------------------- */
 
@@ -193,78 +191,6 @@ static void test_stream(void)
 
 /* ---- 2: sound effects through the whole library ------------------------------------------------ */
 
-enum { SHORT = 5000, LONG = 6997, LONG_LOOP = 1997, HZ_SHORT = 500, HZ_LONG = 400 };
-
-static uint8_t *project, *pool, *sdir, *samples;
-
-static uint8_t *step(uint8_t *p, unsigned a, unsigned b) { return w32(w32(p, a), b); }
-
-static void make_group(void)
-{
-    uint8_t *p, *q, *x;
-    static int16_t a[SHORT], b[LONG];
-    XdAdpcmCoefs ca, cb;
-    XdAdpcmState st = { 0, 0 };
-    int i;
-    for (i = 0; i < SHORT; i++) a[i] = (int16_t)(12000 * sin(2 * M_PI * HZ_SHORT * i / 32000.0) * (i < SHORT - 800 ? 1 : (SHORT - i) / 800.0));
-    for (i = 0; i < LONG; i++) b[i] = (int16_t)(8000 * sin(2 * M_PI * HZ_LONG * i / 16000.0));
-    samples = malloc(0x4000);
-    samples += -(uintptr_t)samples & 31;
-    enc_adpcm(a, SHORT, samples, &ca);
-    enc_adpcm(b, LONG, samples + 0x1000, &cb);
-    { int16_t t[LONG]; xd_adpcm_decode(t, samples + 0x1000, 0, LONG_LOOP, &cb, &st); }
-
-    /* directory: two samples, an end mark, then what the decoder needs */
-    p = sdir = malloc(0x200);
-    memset(p, 0, 0x200);
-#define ENTRY(id, off, rate, len, loop, looplen, extra) \
-    p = w32(w32(w32(w32(w32(w32(w32(w16(w16(p, id), 0), off), 0), 60u << 24 | (rate)), len), loop), looplen), extra)
-    ENTRY(1, 0, 32000, SHORT, 0, 0, 0x80);
-    ENTRY(2, 0x1000, 16000, LONG, LONG_LOOP, LONG - LONG_LOOP, 0xC0);
-    w16(p, 0xFFFF);
-    for (q = sdir + 0x80, i = 0; i < 2; i++, q = sdir + 0xC0) {
-        const XdAdpcmCoefs *c = i ? &cb : &ca;
-        const uint8_t *d = samples + (i ? 0x1000 : 0);
-        int k;
-        x = w16(q, 8);
-        *x++ = d[0];
-        *x++ = i ? d[LONG_LOOP / 14 * 8] : d[0];
-        x = w16(x, i ? (uint16_t)st.h2 : 0);
-        x = w16(x, i ? (uint16_t)st.h1 : 0);
-        for (k = 0; k < 8; k++) x = w16(w16(x, (uint16_t)c->c[k][0]), (uint16_t)c->c[k][1]);
-    }
-
-    /* two programs: play a sample and wait for its end; play one and wait for the key to go up */
-    p = pool = malloc(0x200);
-    memset(p, 0, 0x200);
-    w32(w32(w32(w32(p, 0x10), 0x100), 0x100), 0x100);
-    w32(pool + 0x100, 0xFFFFFFFF);
-    p = pool + 0x10;
-    for (i = 0; i < 2; i++) {
-        w16(w16(w32(p, 0x40), (unsigned)(i + 1)), 0);
-        q = step(p + 8, 0x10 | (unsigned)(i + 1) << 8, 0);
-        q = step(q, 4 | (i ? 0x01u << 8 : 0x01u << 24), 0xFFFF0100);
-        if (i) q = step(q, 0x12, 0); /* let the sound go too, or the loop plays on for ever */
-        step(q, 0, 0);
-        p += 0x40;
-    }
-    w32(p, 0xFFFFFFFF);
-
-    /* project: one group of effects */
-    p = project = malloc(0x100);
-    memset(p, 0, 0x100);
-    w32(w32(w32(w32(w32(w32(w16(w16(w32(p, 0x80), 7), 1), 0x40), 0x50), 0x60), 0x60), 0x60), 0x64);
-    w16(w16(w16(p + 0x40, 1), 2), 0xFFFF);
-    w16(w16(w16(p + 0x50, 1), 2), 0xFFFF);
-    w16(p + 0x60, 0xFFFF);
-    q = w16(w16(p + 0x64, 2), 0);
-    for (i = 0; i < 2; i++) {
-        q = w16(w16(q, (unsigned)(100 + i)), (unsigned)(i + 1));
-        *q++ = 64; *q++ = 100; *q++ = 127; *q++ = 64; *q++ = 60; *q++ = 31;
-    }
-    w32(p + 0x80, 0xFFFFFFFF);
-}
-
 static double pitch_of(uint32_t from, uint32_t to)
 {
     uint32_t i, n = 0, a = 0, b = 0;
@@ -278,7 +204,7 @@ static void test_effects(void)
     const uint32_t g = gaps();
     u32 id;
     uint32_t i, first, last, up;
-    SHOW(sndPushGroup(project, 7, samples, sdir, pool), "made-up group loaded");
+    SHOW(sndPushGroup(made_project, 7, made_samples, made_sdir, made_pool), "made-up group loaded");
     play(20);
     rewind_tape();
     id = sndFXStartEx(100, 127, 64, 0);
@@ -407,7 +333,7 @@ static void test_memory(void)
     for (i = 0; i < 6; i++) aramFreeStreamBuffer(id[i]);
     SHOW(sndPopGroup(), "group removed");
     SHOW(dataARAMDefaultGetInfo()->aramWrite < before, "its samples too");
-    SHOW(sndPushGroup(project, 7, samples, sdir, pool) && dataARAMDefaultGetInfo()->aramWrite == before, "and loaded again at the same place");
+    SHOW(sndPushGroup(made_project, 7, made_samples, made_sdir, made_pool) && dataARAMDefaultGetInfo()->aramWrite == before, "and loaded again at the same place");
 }
 
 static void sound_library(void)
@@ -439,4 +365,23 @@ static void sound_library(void)
     SHOW(locks == 0 && interrupts_on() && !want, "shut down");
 }
 
-const Test t_bare[] = {{"sound_library", sound_library}, TEST_LIST_END};
+/* The sound chip can fail in five ways, and the message names the right one. */
+static void fails(XdOutStart how, const char *message)
+{
+    SND_HOOKS hooks = { library_malloc, library_free };
+    start_system(DISC_FOLDER);
+    ARInit(NULL, 0);
+    ARQInit();
+    sndSetHooks(&hooks);
+    outcome = how;
+    expect_stop(message);
+    sndInit(64, 48, 16, 1, 2, 0x5FC000);
+}
+static void no_program_stops(void) { fails(XD_OUT_NO_PROGRAM, "sdmc:/3ds/dspfirm.cdc is missing or can't be read. A DSP dumping tool makes it from your own console. (Result D880A7FA)"); }
+static void refused_stops(void) { fails(XD_OUT_REFUSED, "The 3DS sound chip did not start. (Result D880A7FA)"); }
+static void memory_stops(void) { fails(XD_OUT_MEMORY, "no memory left for the sound's buffers"); }
+static void thread_stops(void) { fails(XD_OUT_THREAD, "The thread that mixes the sound could not be started"); }
+static void silent_stops(void) { fails(XD_OUT_SILENT, "was started, but it does not run"); }
+
+const Test t_bare[] = {{"sound_library", sound_library}, {"sound_no_program_stops", no_program_stops}, {"sound_refused_stops", refused_stops},
+                       {"sound_memory_stops", memory_stops}, {"sound_thread_stops", thread_stops}, {"sound_silent_stops", silent_stops}, TEST_LIST_END};

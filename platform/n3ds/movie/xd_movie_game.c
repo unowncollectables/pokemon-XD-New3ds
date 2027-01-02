@@ -3,6 +3,8 @@
 #include "xd_movie_screen.h"
 #include "xd_thp.h"
 
+#include <xd_system.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -57,7 +59,11 @@ static void collect(void)
     static unsigned turn;
     unsigned i;
     if (!s_job.busy) return;
-    s_worker->wait();
+    {
+        const int was = xd_time_in(XD_TIME_MOVIE);
+        s_worker->wait();
+        xd_time_in(was);
+    }
     s_job.busy = 0;
     if (!failed("picture", s_job.error)) {
         s_pictures++;
@@ -196,9 +202,11 @@ int xd_movie_picture(const void *player, const unsigned char *data, unsigned siz
     /* xd_thp_picture only reads through this */
     {
         uint8_t *const copy = s_job.data;
+        const int was = xd_time_in(XD_TIME_MOVIE);
         s_job.data = (uint8_t *)(uintptr_t)data;
         decode_job();
         s_job.data = copy;
+        xd_time_in(was);
     }
     if (failed("picture", s_job.error)) return s_job.error;
     s_pictures++;
@@ -211,7 +219,9 @@ unsigned xd_movie_sound(const void *player, short *out, const unsigned char *dat
 {
     const XdThpHeader *h = player;
     uint32_t samples;
+    const int was = xd_time_in(XD_TIME_MOVIE);
     *error = failed("sound", xd_thp_sound(out, h->sound_samples, data, size, &samples));
+    xd_time_in(was);
     if (!*error) return samples;
     memset(out, 0, (size_t)h->sound_samples * 2 * sizeof *out);
     return h->sound_samples;

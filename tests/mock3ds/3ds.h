@@ -57,6 +57,10 @@ void* linearMemAlign(size_t n, size_t alignment);
 void linearFree(void* p);
 int GSPGPU_FlushDataCache(const void* p, u32 n);
 
+// Where the next command goes (tests/geo/command_list.cpp).
+extern u32 *gpuCmdBuf, gpuCmdBufSize, gpuCmdBufOffset;  // sizes in words
+inline void GPUCMD_SetBuffer(u32* at, u32 size, u32 offset) { gpuCmdBuf = at; gpuCmdBufSize = size; gpuCmdBufOffset = offset; }
+
 // The chip as a whole: video memory, events, moving pictures, the screens
 // (tests/screen/chip.cpp).
 void* vramAlloc(size_t n);

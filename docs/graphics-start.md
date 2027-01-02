@@ -47,6 +47,7 @@ In `platform/n3ds/gx/` unless a path is given:
 | `xd_pipe.h`, `gx_vertex_calls.c` | The way commands go in, and the vertex calls | Decompilation: how the game uses them |
 | `gx_fifo.*` | Rings, break points, marks, draw-done, giving a picture up | Decompilation: `GXFifo.c`, `GXMisc.c`, `gpu.cpp`, `render.cpp`, `token.cpp` |
 | `render.*` | The one place where draws are made: material, textures, light, fog, passes | the port's own parts; citro3d's source |
+| `cmd_room.*`, `c3d_sent.h` | Room for the chip's commands, and only what has changed goes into them | citro3d's and libctru's source |
 | `render_screen.*` | What is drawn into, copies of it, finished pictures | Decompilation: `GXFrameBuf.c`, `layerEffect.cpp`; citro3d's and libctru's source |
 | `library/` | What the game's graphics library is compiled with | Decompilation: `src/dolphin/gx` |
 | `../include/xd_gx.h`, `xd_vertex_calls.h` | What the game's files are compiled with | Decompilation: which vertex calls there are and how the game uses the pipe |
@@ -70,6 +71,11 @@ In `platform/n3ds/gx/` unless a path is given:
   laid over it. Their fog comes in that last step.
 - **Addresses.** The registers of the GameCube's chip keep 21 bits of a texture's address, too few for a 3DS.
   The two fix tools give them the 3 bits beside. One more is put back by `textureAddress`.
+- **Commands.** libctru stops the program when the memory for a picture's commands is full, and citro3d doesn't tell in time
+  (`C3D_GetCmdBufUsage` only changes when a list is cut). So `cmd_room.cpp` looks before every draw. If the next one
+  might not fit, the list is cut and the next one begins in another piece of memory; without memory, or with 24 lists in the
+  queue, the chip does what there is first. No draw is left out. And citro3d sends a setting again whenever it was set, changed or not:
+  `c3d_sent.h` keeps what the chip already has. In made-up draws that is 184 words a draw in place of 499.
 - **Stereo 3D is undecided.** Both eyes get the same picture.
 
 ## Not the same as on a GameCube
@@ -98,7 +104,9 @@ Materials that `mat_plan` can't do at all are left out and counted; the 960 made
 |---|---|---|
 | `pictures_room` | a made-up room over 6 pictures: lists, light, fog, a mirror, a menu | no pixel more than 8 of 255 off |
 | `pictures_special` | copies in several formats and sizes, projected textures, parts of the screen | no pixel more than 4 of 255 off |
-| `pictures_limits` | no memory, a full command list, too many copies, broken-off pictures | each left out and counted, and the next picture is right |
+| `pictures_lists` | 2700 draws in a picture, 2.4 MB of commands: in one list, in 9 as the program has it, in 24 and more, and without memory for a second one | the same picture each time, no pixel differs; the program as it was stops here |
+| `chip_commands` | 3600 made-up draws through the real citro3d and libctru's command writing, compiled from their source: everything sent for each draw, only what changed, one list, many | each draw finds the same registers and vertices every time; the largest draw takes 1474 words, and 1600 are kept free; the tests' stand-in counts the same words |
+| `pictures_limits` | no memory, too many copies, broken-off pictures | each left out and counted, and the next picture is right |
 | `pictures_materials_0` to `_7` | 960 made-up materials and the 26 fixed set-ups | all right but the 16 above |
 | `pictures_frames` | a made-up game with rings, break points, marks, a movie and a menu, on the system layer | 14 pictures, mean below 0.1 of 255 off |
 | `pictures_room_program` | the 3DS test program below, on the simulated 3DS | 13 of 13 pictures |

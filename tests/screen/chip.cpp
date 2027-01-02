@@ -8,13 +8,13 @@
 
 #include <citro3d.h>
 
+#include "command_list.h"
 #include "tex_pica.h"
 
 using sim::problem;
 
 namespace chip {
 
-float listUse = 0;
 bool filters = true;
 size_t videoMemoryInUse = 0;
 Count count;
@@ -495,6 +495,7 @@ void power(size_t videoMemory) {
   shownNow = {};
   inFrame = on = false;
   count = Count();
+  sim::listPower();
   sim::later = [](std::function<sim::Draw()> run) {
     if (!inFrame) { problem("a draw outside a frame"); return; }
     take();
@@ -594,29 +595,44 @@ void C3D_FrameBufTex(C3D_FrameBuf* fb, C3D_Tex* t, GPU_TEXFACE, int) {
   fb->colorMask = 15;
 }
 void C3D_FrameBufDepth(C3D_FrameBuf* fb, void* d, GPU_DEPTHBUF f) { fb->depthBuf = d; fb->depthFmt = f; fb->depthMask = f == GPU_RB_DEPTH24_STENCIL8 ? 3 : 2; }
-void C3D_SetFrameBuf(C3D_FrameBuf* fb) { regs.target = *fb; }
+void C3D_SetFrameBuf(C3D_FrameBuf* fb) { regs.target = *fb; sim::touch(sim::kTarget); }
 
-bool C3D_Init(size_t bytes) { on = bytes >= 0x10000; return on; }
+// The memory for commands, and the 32 places in the queue: what is over stops the program.
+static std::vector<u32> commands;
+static int queued;
+static void queue() { if (++queued > 32) problem("the chip's queue is full: libctru stops the program here"); }
+
+bool C3D_Init(size_t bytes) { on = bytes >= 0x10000; commands.assign(bytes / 4, 0); sim::listPower(); return on; }
 void C3D_Fini() { finish(); on = false; }
 bool C3D_FrameBegin(u8) {
   if (!on) problem("a frame before C3D_Init");
   if (inFrame) { problem("a frame in a frame"); return false; }
   finish();
   inFrame = true;
+  queued = 0;
+  GPUCMD_SetBuffer(commands.data(), u32(commands.size()), 0);
   return true;
 }
-void C3D_FrameSplit(u8) { count.splits++; }
+void C3D_FrameSplit(u8) {
+  bool drawn;
+  if (!inFrame || !sim::listCut(&drawn)) return;
+  count.splits++;
+  queue();
+}
 void C3D_FrameEnd(u8 flags) {
   if (!inFrame) { problem("the end of no frame"); return; }
+  C3D_FrameSplit(flags);
+  GPUCMD_SetBuffer(nullptr, 0, 0);
   if (!(flags & GX_CMDLIST_FLUSH)) sim::flushAll();
   inFrame = false;
   for (auto& f : recording) waiting.push_back(std::move(f));
   recording.clear();
   count.frames++;
 }
-float C3D_GetCmdBufUsage() { return listUse; }
 void C3D_SyncDisplayTransfer(u32* in, u32 id, u32* out, u32 od, u32 flags) {
   if (!inFrame) problem("a transfer outside a frame");
+  C3D_FrameSplit(0);
+  queue();
   recording.push_back([=] { transfer(reinterpret_cast<const u8*>(in), id, reinterpret_cast<u8*>(out), od, flags); event(GSPGPU_EVENT_PPF); });
 }
 void gspSetEventCallback(GSPGPU_Event id, ThreadFunc cb, void* data, bool once) { callbacks[id] = {cb, data, once}; }
@@ -631,13 +647,7 @@ int gspPresentBuffer(unsigned screenId, unsigned, const void* a, const void* b, 
 
 // ---- Pixel registers ----
 
-void C3D_FVUnifSet(GPU_SHADER_TYPE t, int loc, float x, float y, float z, float w) {
-  C3D_FVec* v = C3D_FVUnifWritePtr(t, loc, 1);
-  v->x = x; v->y = y; v->z = z; v->w = w;
-}
-void C3D_IVUnifSet(GPU_SHADER_TYPE, int loc, int x, int y, int z, int) { sim::setLoop(loc, x, y, z); }
-
-C3D_TexEnv* C3D_GetTexEnv(int i) { return &envs[i]; }
+C3D_TexEnv* C3D_GetTexEnv(int i) { sim::touch(u32(sim::kStages) << i); return &envs[i]; }
 void C3D_TexEnvInit(C3D_TexEnv* e) {
   *e = {};
   for (auto& s : e->src) for (u32& v : s) v = 15;
@@ -650,25 +660,27 @@ void C3D_TexEnvOpAlpha(C3D_TexEnv* e, GPU_TEVOP_A a, GPU_TEVOP_A b, GPU_TEVOP_A 
 void C3D_TexEnvFunc(C3D_TexEnv* e, C3D_TexEnvMode m, GPU_COMBINEFUNC f) { both(m, [&](int h) { e->func[h] = f; }); }
 void C3D_TexEnvScale(C3D_TexEnv* e, C3D_TexEnvMode m, GPU_TEVSCALE s) { both(m, [&](int h) { e->scale[h] = s; }); }
 void C3D_TexEnvColor(C3D_TexEnv* e, u32 c) { e->color = c; }
-void C3D_TexEnvBufUpdate(C3D_TexEnvMode m, int mask) { both(m, [&](int h) { regs.bufferUpdate[h] = u32(mask); }); }
-void C3D_TexEnvBufColor(u32 c) { regs.bufferColor = c; }
-void C3D_ColorLogicOp(GPU_LOGICOP o) { regs.logic = true; regs.logicOp = o; }
+void C3D_TexEnvBufUpdate(C3D_TexEnvMode m, int mask) { both(m, [&](int h) { regs.bufferUpdate[h] = u32(mask); }); sim::touch(sim::kStageBuffer); }
+void C3D_TexEnvBufColor(u32 c) { regs.bufferColor = c; sim::touch(sim::kStageBuffer); }
+void C3D_ColorLogicOp(GPU_LOGICOP o) { regs.logic = true; regs.logicOp = o; sim::touch(sim::kEffect); }
 void C3D_AlphaBlend(GPU_BLENDEQUATION c, GPU_BLENDEQUATION a, GPU_BLENDFACTOR sc, GPU_BLENDFACTOR dc, GPU_BLENDFACTOR sa, GPU_BLENDFACTOR da) {
+  sim::touch(sim::kEffect);
   regs.logic = false;
   regs.equation[0] = c; regs.equation[1] = a;
   regs.factor[0] = sc; regs.factor[1] = dc; regs.factor[2] = sa; regs.factor[3] = da;
 }
-void C3D_AlphaTest(bool e, GPU_TESTFUNC f, int r) { regs.alphaTest = e; regs.alphaFunc = f; regs.alphaRef = r; }
-void C3D_DepthTest(bool e, GPU_TESTFUNC f, GPU_WRITEMASK m) { regs.depthTest = e; regs.depthFunc = f; regs.mask = m; }
-void C3D_StencilTest(bool e, GPU_TESTFUNC f, int r, int in, int out) { regs.stencil = e; regs.stencilFunc = f; regs.stencilRef = r; regs.stencilIn = in; regs.stencilWrite = out; }
-void C3D_StencilOp(GPU_STENCILOP a, GPU_STENCILOP b, GPU_STENCILOP c) { regs.stencilOp[0] = a; regs.stencilOp[1] = b; regs.stencilOp[2] = c; }
-void C3D_FogGasMode(GPU_FOGMODE m, GPU_GASMODE, bool) { regs.fogMode = m; }
-void C3D_FogColor(u32 c) { regs.fogColor = c; }
-void C3D_FogLutBind(C3D_FogLut* l) { boundFog = l; fogDirty = true; }
+void C3D_AlphaTest(bool e, GPU_TESTFUNC f, int r) { regs.alphaTest = e; regs.alphaFunc = f; regs.alphaRef = r; sim::touch(sim::kEffect); }
+void C3D_DepthTest(bool e, GPU_TESTFUNC f, GPU_WRITEMASK m) { regs.depthTest = e; regs.depthFunc = f; regs.mask = m; sim::touch(sim::kEffect); }
+void C3D_StencilTest(bool e, GPU_TESTFUNC f, int r, int in, int out) { regs.stencil = e; regs.stencilFunc = f; regs.stencilRef = r; regs.stencilIn = in; regs.stencilWrite = out; sim::touch(sim::kEffect); }
+void C3D_StencilOp(GPU_STENCILOP a, GPU_STENCILOP b, GPU_STENCILOP c) { regs.stencilOp[0] = a; regs.stencilOp[1] = b; regs.stencilOp[2] = c; sim::touch(sim::kEffect); }
+void C3D_FogGasMode(GPU_FOGMODE m, GPU_GASMODE, bool) { regs.fogMode = m; sim::listFog(m == GPU_FOG); }
+void C3D_FogColor(u32 c) { regs.fogColor = c; sim::touch(sim::kStageBuffer); }
+void C3D_FogLutBind(C3D_FogLut* l) { boundFog = l; fogDirty = true; sim::touch(sim::kFogTable); }
 void C3D_TexBind(int u, C3D_Tex* t) {
   // citro3d looks into it for the units that have only one kind of texture.
   if (u && !t) { problem("no texture for unit 1 or 2: citro3d stops at that"); return; }
   if (u && (t->param >> 28 & 7) != GPU_TEX_2D) return;
   boundTex[u] = t;
   texDirty[u] = true;
+  sim::listTexture(u, t);
 }

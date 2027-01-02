@@ -1,0 +1,34 @@
+# From the start of the game into its first room, and a few steps there.
+#
+# Copy this file to /3ds/pokemon-xd/presses.txt on the SD card, beside the disc. It is for a
+# memory card without a saved game. What the lines mean is in docs/presses.md.
+
+patience 300
+wait menu 112 opens            # the health warning
+pause 3
+hold A 0.3
+wait title is ready            # PRESS START
+pause 3
+hold A 0.3
+wait title takes the button
+tap A until menu 116 opens     # the memory card's questions, then the main menu
+tap A until text 42D9          # New Game, the first row. Does he want to start one?
+wait menu 35 opens
+pause 1
+hold Up 0.2                    # it stands on No
+hold A 0.2
+wait menu 65 opens             # the names
+pause 2
+hold Down 0.2                  # the first ready-made one
+hold A 0.2
+wait menu 35 opens             # is it right? It stands on Yes
+pause 1
+hold A 0.2
+patience 900
+tap A until hero can walk      # the opening, and a practice battle if there is one
+pause 2
+hold Pad-Up 1
+hold Pad-Left 1
+hold Pad-Down 1
+hold Pad-Right 1
+pause 2

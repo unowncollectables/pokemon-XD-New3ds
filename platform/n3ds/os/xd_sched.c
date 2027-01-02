@@ -243,8 +243,17 @@ void xd_irq_poll(void) {
 
 int xd_in_irq(void) { return s_irq_depth != 0; }
 
+int (*xd_chip_busy)(void);
+void (*xd_chip_asked)(xd_chip_work*);
+static void nap_until(int64_t time) {
+    const int was = xd_time_in(xd_chip_busy && xd_chip_busy() ? XD_TIME_CHIP : XD_TIME_FREE);
+    xd_host_wait(time);
+    xd_time_in(was);
+}
+
 void xd_sleep_until_event(void) {
-    if (!xd_irq_flag) xd_host_wait(next_due());
+    if (xd_irq_flag) return;
+    nap_until(next_due());
 }
 
 BOOL OSDisableInterrupts(void) {
@@ -427,7 +436,7 @@ void OSYieldThread(void) {
         if (best && best->priority <= s_current->priority) reschedule(1);
         else if (!xd_irq_flag) {
             int64_t due = next_due(), nap = xd_host_ticks() + YIELD_NAP;
-            xd_host_wait(due < nap ? due : nap);
+            nap_until(due < nap ? due : nap);
         }
     }
     OSRestoreInterrupts(level);

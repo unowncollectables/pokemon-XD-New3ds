@@ -31,6 +31,8 @@ for a in ("--work", "--decomp", "--shader"):
     ap.add_argument(a, required=True)
 ap.add_argument("--arm", action="store_true")
 ap.add_argument("--start", action="store_true")
+ap.add_argument("--slow", default="0", help="with --start: every picture takes the game so many ms longer")
+ap.add_argument("--press", default="0", help="with --start: no presses from the file, one of so many ms for each screen up to the title")
 # Flags of a compiler look like options of this script, so they are taken off first.
 mark = sys.argv.index("--sound") if "--sound" in sys.argv else len(sys.argv)
 sound = sys.argv[mark + 1:] or ["--"]
@@ -48,7 +50,7 @@ if o.start:
     if not os.path.exists(START):
         print("The program isn't there; the pictures' test makes it.")
         sys.exit(77)
-    sys.exit(subprocess.run([*RUN, START, o.shader], cwd=out).returncode)
+    sys.exit(subprocess.run([*RUN, START, o.shader, os.path.join(ROOT, "tools", "presses", "new-game.txt"), o.slow, o.press], cwd=out).returncode)
 os.makedirs(out, exist_ok=True)
 for old in (SHOW, START):
     if os.path.exists(old):
@@ -67,7 +69,7 @@ PLAIN = [*KIND, "-O2", "-g1", "-fno-pie"]
 LIB = os.path.join(LAYER, "gx", "library")
 IN = lambda *d: ["-I" + x for x in d]
 OURS = IN(*(os.path.join(LAYER, d) for d in ("include", "gx", "compat", "movie", "audio")),
-          *(os.path.join(TESTS, d) for d in ("system", "mock3ds", "geo", "textures", "materials", "screen", "tables")))
+          *(os.path.join(TESTS, d) for d in ("system", "mock3ds", "geo", "textures", "materials", "screen", "tables", "audio", "movies")))
 GAME = ["-w", "-fpermissive", "-fms-extensions", "-fno-strict-aliasing", "-fwrapv", "-std=gnu++20", "-fno-exceptions",
         "-DXD_PORT=1", "-DTARGET_PC=1", "-D_UINTPTR_T_DEFINED",
         *IN(os.path.join(LAYER, "include"), os.path.join(o.work, "changed-source", "include")),
@@ -79,12 +81,13 @@ for part in ("ar", "audio", "card", "compat", "dvd", "gx", "hooks", "movie", "os
     for f in sorted(os.listdir(os.path.join(LAYER, part))):
         if f.endswith((".c", ".cpp", ".S")) and f not in only_3ds:
             jobs.append((os.path.join(LAYER, part, f), OURS))
-for f in ("system/host_virtual.c", "system/fake_disc.c", "geo/pica_sim.cpp", "screen/chip.cpp", "textures/gen_images.cpp"):
+for f in ("system/host_virtual.c", "system/fake_disc.c", "geo/command_list.cpp", "geo/pica_sim.cpp", "screen/chip.cpp", "textures/gen_images.cpp"):
     jobs.append((os.path.join(TESTS, f), OURS))
 show_jobs = [(os.path.join(HERE, "game_pictures.cpp"), OURS), (os.path.join(HERE, "game_scene.cpp"), GAME)]
 cut = sound.index("--")
 SOUND = ["-w", "-fno-short-enums", *sound[:cut]]
-start_jobs = [(os.path.join(HERE, "game_start.cpp"), OURS), (os.path.join(TESTS, "tables", "module_maker.c"), OURS), (os.path.join(LAYER, "audio", "xd_musyx.c"), SOUND),
+start_jobs = [(os.path.join(HERE, "game_start.cpp"), OURS), (os.path.join(HERE, "made_files.cpp"), OURS), (os.path.join(TESTS, "movies", "make_movie.c"), OURS), (os.path.join(TESTS, "tables", "module_maker.c"), OURS),
+              (os.path.join(TESTS, "audio", "made_group.c"), OURS), (os.path.join(LAYER, "audio", "xd_musyx.c"), SOUND),
               *((f, SOUND) for f in sound[cut + 1:])]
 for f in sorted(glob.glob(os.path.join(library, "*.c"))):
     jobs.append((f, ["-w", "-fno-strict-aliasing", "-fwrapv", *IN(LIB, os.path.join(LAYER, "include"), os.path.join(o.decomp, "include")),

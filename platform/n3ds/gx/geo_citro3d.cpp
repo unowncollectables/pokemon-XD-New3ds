@@ -1,5 +1,7 @@
 #include "geo_citro3d.h"
 
+#include "c3d_sent.h"
+
 #include <string.h>
 
 namespace xdgeo {
@@ -10,8 +12,16 @@ constexpr u32 kChunk = 512 * 1024;
 // Input registers of geo.v.pica.
 enum { kRegSlot, kRegPos, kRegNrm, kRegClr, kRegClr1, kRegTex0 };  // kRegTex0 + unit
 
-void put(C3D_FVec& v, float x, float y, float z, float w) { v.x = x; v.y = y; v.z = z; v.w = w; }
-void put4(C3D_FVec& v, const float* f) { put(v, f[0], f[1], f[2], f[3]); }
+using xdgx::sent::Last;
+struct Four { float v[4]; };
+struct Area { IntRect viewport, scissor; };
+struct Depth { float scale, offset; bool wBuffer; };
+Last<C3D_AttrInfo> s_attributes;
+Last<C3D_BufInfo> s_buffers;
+Last<Four> s_fixed[12];
+Last<Area> s_area;
+Last<Cull> s_cull;
+Last<Depth> s_depth;
 
 GPU_FORMATS format(PicaNum n) {
   switch (n) {
@@ -38,13 +48,15 @@ bool GeoCitro3d::init(const void* shbin, u32 size) {
             bClipped_ >= 0 && bNormal_ >= 0 && bPal_ >= 0;
   for (int u = 0; u < kTexUnits; u++) for (int k = 0; k < 2; k++) { bUnit_[u][k] = loc(names[u][k]); ok = ok && bUnit_[u][k] >= 0; }
   if (!ok) return false;
-  C3D_BindProgram(&program_);
+  C3D_BindProgram(&program_);  // the only one there is, so once is enough
+  xdgx::sent::forget();
   const float mul[4] = {1 / 255.0f, 1 / 255.0f, 1 / 255.0f, 1 / 255.0f}, add[4] = {0, 0, 0, 0};
   setColor(mul, add);
   return true;
 }
 
 void GeoCitro3d::exit() {
+  commands.exit();
   for (int g = 0; g < 2; g++) {
     for (Chunk& c : chunks_[g]) linearFree(c.mem);
     for (u8* p : dead_[g]) linearFree(p);
@@ -55,16 +67,39 @@ void GeoCitro3d::exit() {
 }
 
 void GeoCitro3d::beginFrame() {
+  commands.begin();
+  xdgx::sent::forget();
   gen_ ^= 1;
   for (Chunk& c : chunks_[gen_]) c.used = 0;
   for (u8* p : dead_[gen_]) linearFree(p);
   dead_[gen_].clear();
 }
 
-void* GeoCitro3d::scratch(u32 bytes) {
-  bytes = (bytes + 15) & ~15u;
+// The chip has done everything that was written down.
+void GeoCitro3d::allFree() {
+  commands.finishSoFar();
+  for (int g = 0; g < 2; g++) {
+    for (Chunk& c : chunks_[g]) c.used = 0;
+    for (u8* p : dead_[g]) linearFree(p);
+    dead_[g].clear();
+  }
+  // Nothing of the last frame is in use either, so this one can have its memory as well.
+  std::vector<Chunk>& here = chunks_[gen_], & there = chunks_[gen_ ^ 1];
+  here.insert(here.end(), there.begin(), there.end());
+  there.clear();
+}
+
+// Everything one-off that a draw needs is asked for at once, as a second request may take the first one's place.
+u8* GeoCitro3d::scratch(u32 bytes) {
+  u8* p = piece(bytes);
+  if (p) return p;
+  allFree();
+  return piece(bytes);
+}
+
+u8* GeoCitro3d::piece(u32 bytes) {
   for (Chunk& c : chunks_[gen_]) {
-    if (c.size - c.used >= bytes) { void* p = c.mem + c.used; c.used += bytes; return p; }
+    if (c.size - c.used >= bytes) { u8* p = c.mem + c.used; c.used += bytes; return p; }
   }
   Chunk c;
   c.size = bytes > kChunk ? bytes : kChunk;
@@ -81,6 +116,7 @@ const GeoCitro3d::GpuMesh* GeoCitro3d::upload(const Mesh& m) {
   if (g) release(m);
   const u32 vb = (u32(m.verts.size()) + 3) & ~3u, bytes = vb + u32(m.indices.size()) * 2;
   u8* mem = (u8*)linearAlloc(bytes);
+  if (!mem) { allFree(); mem = (u8*)linearAlloc(bytes); }
   if (!mem) return nullptr;
   memcpy(mem, m.verts.data(), m.verts.size());
   memcpy(mem + vb, m.indices.data(), m.indices.size() * 2);
@@ -101,15 +137,15 @@ void GeoCitro3d::release(const Mesh& m) {
 }
 
 void GeoCitro3d::setColor(const float mul[4], const float add[4]) {
-  put4(*C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, uMul_, 1), mul);
-  put4(*C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, uAdd_, 1), add);
+  xdgx::sent::vec(uMul_, mul);
+  xdgx::sent::vec(uAdd_, add);
 }
 
 // `base` is the first vertex of the run, `cpu` its generated coordinates.
 void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const cpu[kTexUnits], const float* colors) {
   const Mesh& m = *b.mesh;
-  C3D_AttrInfo* ai = C3D_GetAttrInfo();
-  C3D_BufInfo* bi = C3D_GetBufInfo();
+  C3D_AttrInfo attributes = {}, *ai = &attributes;
+  C3D_BufInfo buffers = {}, *bi = &buffers;
   AttrInfo_Init(ai);
   BufInfo_Init(bi);
 
@@ -125,7 +161,8 @@ void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const 
       used[at] = {&s, id};
     } else {
       const int id = AttrInfo_AddFixed(ai, reg);
-      C3D_FixedAttribSet(id, fx, fy, fz, fw);
+      const Four f = {{fx, fy, fz, fw}};
+      if (s_fixed[id].changed(f)) C3D_FixedAttribSet(id, fx, fy, fz, fw);
     }
   };
   int extra[kTexUnits];
@@ -153,31 +190,28 @@ void GeoCitro3d::setAttributes(const DrawBatch& b, const u8* base, float* const 
   }
   for (int u = 0; u < kTexUnits; u++) if (extra[u] >= 0) BufInfo_Add(bi, cpu[u], 12, 1, u64(extra[u]));
   if (own >= 0) BufInfo_Add(bi, colors, 16, 1, u64(own));
+  if (s_attributes.changed(attributes)) C3D_SetAttrInfo(ai);
+  if (s_buffers.changed(buffers)) C3D_SetBufInfo(bi);
 }
 
 void GeoCitro3d::setUniforms(const DrawBatch& b) {
-  const GPU_SHADER_TYPE vs = GPU_VERTEX_SHADER;
-  put(*C3D_FVUnifWritePtr(vs, uMisc_, 1), b.posScale, 1.0f, 0.0f, 1e-12f);
-  C3D_BoolUnifSet(vs, bClipped_, b.clipSpace);
-  C3D_BoolUnifSet(vs, bNormal_, b.normals != NormalSource::None);
-  C3D_BoolUnifSet(vs, bPal_, b.normals == NormalSource::Palette);
+  using xdgx::sent::boolean;
+  using xdgx::sent::vec;
+  vec(uMisc_, b.posScale, 1.0f, 0.0f, 1e-12f);
+  boolean(bClipped_, b.clipSpace);
+  boolean(bNormal_, b.normals != NormalSource::None);
+  boolean(bPal_, b.normals == NormalSource::Palette);
   if (!b.clipSpace) {
-    C3D_FVec* p = C3D_FVUnifWritePtr(vs, uPos_, b.slots * 3);
-    for (int i = 0; i < b.slots; i++) for (int r = 0; r < 3; r++) put4(p[i * 3 + r], b.pos[i][r]);
-    if (b.normals == NormalSource::Palette) {
-      C3D_FVec* q = C3D_FVUnifWritePtr(vs, uNrm_, b.slots * 3);
-      for (int i = 0; i < b.slots; i++) for (int r = 0; r < 3; r++) put(q[i * 3 + r], b.nrm[i][r][0], b.nrm[i][r][1], b.nrm[i][r][2], 0);
-    }
-    C3D_FVec* m = C3D_FVUnifWritePtr(vs, uProj_, 4);
-    for (int r = 0; r < 4; r++) put4(m[r], b.proj[r]);
+    for (int i = 0; i < b.slots; i++) for (int r = 0; r < 3; r++) vec(uPos_ + i * 3 + r, b.pos[i][r]);
+    if (b.normals == NormalSource::Palette)
+      for (int i = 0; i < b.slots; i++) for (int r = 0; r < 3; r++) vec(uNrm_ + i * 3 + r, b.nrm[i][r][0], b.nrm[i][r][1], b.nrm[i][r][2], 0);
+    for (int r = 0; r < 4; r++) vec(uProj_ + r, b.proj[r]);
   }
-  C3D_FVec* t = C3D_FVUnifWritePtr(vs, uTex_, 7);
-  for (int r = 0; r < 3; r++) put4(t[r], b.tex[0].row[r]);
-  for (int u = 1; u < kTexUnits; u++) for (int r = 0; r < 2; r++) put4(t[1 + 2 * u + r], b.tex[u].row[r]);
   for (int u = 0; u < kTexUnits; u++) {
     const TexUnit::Mode m = b.tex[u].mode;
-    C3D_BoolUnifSet(vs, bUnit_[u][0], m == TexUnit::ModelPos || m == TexUnit::Color);
-    C3D_BoolUnifSet(vs, bUnit_[u][1], m == TexUnit::EyeNormal || m == TexUnit::Color);
+    for (int r = 0; r < (u ? 2 : 3); r++) vec(uTex_ + (u ? 1 + 2 * u : 0) + r, b.tex[u].row[r]);
+    boolean(bUnit_[u][0], m == TexUnit::ModelPos || m == TexUnit::Color);
+    boolean(bUnit_[u][1], m == TexUnit::EyeNormal || m == TexUnit::Color);
   }
 }
 
@@ -186,51 +220,61 @@ bool GeoCitro3d::draw(const DrawBatch& b, const float* colors) {
   const u8* base;
   const u16* indices;
   float* cpu[kTexUnits] = {};
+  const GpuMesh* g = nullptr;
   if (m.kept) {
-    const GpuMesh* g = upload(m);
+    g = upload(m);
     if (!g) { failedDraws++; return false; }
+  }
+  const auto whole = [](u32 n) { return (n + 15) & ~15u; };
+  const u32 vb = m.kept ? 0 : b.sub.vertexCount * m.stride, ib = m.kept ? 0 : b.sub.indexCount * 2;
+  u32 need = whole(vb) + whole(ib);
+  for (int u = 0; u < kTexUnits; u++) if (b.tex[u].mode == TexUnit::Cpu) need += whole(u32(b.cpuTex[u].size()) * 4);
+  if (colors) need += b.sub.vertexCount * 16;
+  u8* at = need ? scratch(need) : nullptr;
+  if (need && !at) { failedDraws++; return false; }
+  const auto take = [&](const void* from, u32 n) {
+    u8* p = at;
+    at += whole(n);
+    if (from) memcpy(p, from, n);
+    return p;
+  };
+  const u8* const first = at;
+  if (m.kept) {
     base = g->mem + size_t(b.sub.firstVertex) * m.stride;
     indices = (const u16*)(g->mem + g->indexAt) + b.sub.firstIndex;
   } else {
     // One-off data: copy only this run.
-    const u32 vb = b.sub.vertexCount * m.stride, ib = b.sub.indexCount * 2;
-    u8* v = (u8*)scratch(vb);
-    u16* i = v ? (u16*)scratch(ib) : nullptr;
-    if (!i) { failedDraws++; return false; }
-    memcpy(v, m.verts.data() + size_t(b.sub.firstVertex) * m.stride, vb);
-    memcpy(i, m.indices.data() + b.sub.firstIndex, ib);
-    GSPGPU_FlushDataCache(v, vb);
-    GSPGPU_FlushDataCache(i, ib);
-    base = v;
-    indices = i;
+    base = take(m.verts.data() + size_t(b.sub.firstVertex) * m.stride, vb);
+    indices = (const u16*)take(m.indices.data() + b.sub.firstIndex, ib);
   }
-  for (int u = 0; u < kTexUnits; u++) {
-    if (b.tex[u].mode != TexUnit::Cpu) continue;
-    const u32 n = u32(b.cpuTex[u].size()) * 4;
-    cpu[u] = (float*)scratch(n);
-    if (!cpu[u]) { failedDraws++; return false; }
-    memcpy(cpu[u], b.cpuTex[u].data(), n);
-    GSPGPU_FlushDataCache(cpu[u], n);
-  }
-
+  for (int u = 0; u < kTexUnits; u++)
+    if (b.tex[u].mode == TexUnit::Cpu) cpu[u] = (float*)take(b.cpuTex[u].data(), u32(b.cpuTex[u].size()) * 4);
   float* own = nullptr;
   if (colors) {
     // The shader takes a vertex's colour as 0..255.
     const u32 n = b.sub.vertexCount * 4;
-    own = (float*)scratch(n * 4);
-    if (!own) { failedDraws++; return false; }
+    own = (float*)take(nullptr, n * 4);
     for (u32 i = 0; i < n; i++) own[i] = colors[i] * 255.0f;
-    GSPGPU_FlushDataCache(own, n * 4);
   }
+  if (need) GSPGPU_FlushDataCache(first, need);
 
-  C3D_BindProgram(&program_);
   setAttributes(b, base, cpu, own);
   setUniforms(b);
-  // Setting the viewport switches citro3d's scissor off, so the order matters.
-  C3D_SetViewport(b.viewport.x, b.viewport.y, b.viewport.w, b.viewport.h);
-  C3D_SetScissor(GPU_SCISSOR_NORMAL, b.scissor.x, b.scissor.y, b.scissor.x + b.scissor.w, b.scissor.y + b.scissor.h);
-  C3D_CullFace(b.cull == Cull::FrontCcw ? GPU_CULL_FRONT_CCW : b.cull == Cull::BackCcw ? GPU_CULL_BACK_CCW : GPU_CULL_NONE);
-  C3D_DepthMap(!b.depth.wBuffer, b.depth.scale, b.depth.offset);
+  // Setting the viewport switches citro3d's scissor off, so the two go together.
+  Area area;
+  memset(static_cast<void*>(&area), 0, sizeof area);
+  area.viewport = b.viewport;
+  area.scissor = b.scissor;
+  if (s_area.changed(area)) {
+    C3D_SetViewport(b.viewport.x, b.viewport.y, b.viewport.w, b.viewport.h);
+    C3D_SetScissor(GPU_SCISSOR_NORMAL, b.scissor.x, b.scissor.y, b.scissor.x + b.scissor.w, b.scissor.y + b.scissor.h);
+  }
+  if (s_cull.changed(b.cull)) C3D_CullFace(b.cull == Cull::FrontCcw ? GPU_CULL_FRONT_CCW : b.cull == Cull::BackCcw ? GPU_CULL_BACK_CCW : GPU_CULL_NONE);
+  Depth depth;
+  memset(static_cast<void*>(&depth), 0, sizeof depth);
+  depth.scale = b.depth.scale, depth.offset = b.depth.offset, depth.wBuffer = b.depth.wBuffer;
+  if (s_depth.changed(depth)) C3D_DepthMap(!depth.wBuffer, depth.scale, depth.offset);
+  commands.forDraw();
   C3D_DrawElements(GPU_TRIANGLES, int(b.sub.indexCount), C3D_UNSIGNED_SHORT, indices);
   return true;
 }

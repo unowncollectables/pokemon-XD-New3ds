@@ -13,6 +13,8 @@ struct C3D_BufInfo { int count; struct { const u8* data; int stride, attribs; u6
 
 C3D_AttrInfo* C3D_GetAttrInfo();
 C3D_BufInfo* C3D_GetBufInfo();
+void C3D_SetAttrInfo(C3D_AttrInfo*);
+void C3D_SetBufInfo(C3D_BufInfo*);
 void AttrInfo_Init(C3D_AttrInfo*);
 int AttrInfo_AddLoader(C3D_AttrInfo*, int reg, GPU_FORMATS f, int comps);
 int AttrInfo_AddFixed(C3D_AttrInfo*, int reg);
@@ -69,7 +71,6 @@ void C3D_Fini();
 bool C3D_FrameBegin(u8 flags);
 void C3D_FrameSplit(u8 flags);
 void C3D_FrameEnd(u8 flags);
-float C3D_GetCmdBufUsage();
 void C3D_SyncDisplayTransfer(u32* in, u32 inDim, u32* out, u32 outDim, u32 flags);
 bool C3D_TexInit(C3D_Tex*, u16 w, u16 h, GPU_TEXCOLOR);
 bool C3D_TexInitVRAM(C3D_Tex*, u16 w, u16 h, GPU_TEXCOLOR);

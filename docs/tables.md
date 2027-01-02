@@ -6,8 +6,8 @@ portable code reads 69 of them as if they were in the machine's own order, so on
 number wider than a byte would come out wrong. This part turns exactly those tables round.
 
 **State:** tested on a PC with made-up tables, and with the game's own functions reading them.
-The converter also compiles for the 3DS's processor with clang. It has never seen the real
-module, and has not run on a 3DS or in an emulator. devkitARM builds it.
+devkitARM builds it. In the emulator Azahar it converted the tables of the real modules 88 and 1, 61
+tables with 11,827 rows, and every check held. What the game then reads from them has not been seen yet.
 
 ## How it works
 
@@ -190,8 +190,8 @@ knows of stops at once instead of reading numbers the wrong way round.
 
 ## What only the player's disc can show
 
-1. That the real module loads, and which of these tables it brings. The log line gives the count.
-2. That no module fills a variable this list doesn't have. The program would stop and name it.
+1. Modules 88 and 1 have loaded, with 60 tables and one. The other 8 tables have not come yet.
+2. That no later module fills a variable this list doesn't have. The program would stop and name it.
 3. That the address fields are the right ones. The place name in `floordata` is taken as a plain
    number. If the disc keeps an address there, the program stops at `floordata`.
 4. Whether it fills the debug menu's variables and the three that nothing reads.

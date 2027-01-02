@@ -118,7 +118,7 @@ the library and needs nothing here.
 | `xd_sound` | the queue between the library's side and the mixer |
 | `xd_musyx` | takes the place of the library's four hardware files: voices, sample memory, interrupts, and the lock around its reverb |
 | `xd_musyx_types.h` | goes in front of every file of the library, so that its types and the port's agree |
-| `xd_out.h`, `xd_out_ndsp` | output through the 3DS sound chip |
+| `xd_out.h`, `xd_out_ndsp` | output through the 3DS sound chip, and why it could not be started: no `dspfirm.cdc`, refused, no memory, no thread, or a chip that gives no frames |
 
 The mixer asks for core 2. That needs the program's header to allow it, and
 `osSetSpeedupEnable(true)`.

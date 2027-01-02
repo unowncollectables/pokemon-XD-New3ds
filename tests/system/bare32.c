@@ -67,6 +67,11 @@ OWN char* strcat(char* d, const char* s) { strcpy(d + strlen(d), s); return d; }
 OWN char* strchr(const char* s, int c) {
     for (;; s++) { if (*s == (char)c) return (char*)s; if (!*s) return NULL; }
 }
+OWN size_t strcspn(const char* s, const char* ends) {
+    size_t n = 0;
+    while (s[n] && !strchr(ends, s[n])) n++;
+    return n;
+}
 OWN char* strstr(const char* s, const char* p) {
     size_t n = strlen(p);
     for (; *s; s++) if (!strncmp(s, p, n)) return (char*)s;

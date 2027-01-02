@@ -515,9 +515,15 @@ static void testCache() {
   size_t n = 0;
   for (auto& d : sim::draws) n += d.idx.size();
   CHECK(n == 9 && st.listImpure == 1, "mixed list: %zu indices, impure %u", n, st.listImpure);
-  // Out of memory: refused and counted, not half drawn.
+  // No more memory: what the chip is done with is enough for this one.
   rig.front.dropCache();
   sim::resetLinearLimit(sim::linearBytes);
+  sim::draws.clear();
+  rig.front.reader.callList(l.b.data(), uint32_t(l.b.size()));
+  CHECK(sim::draws.size() == 1 && rig.gpu.c3d.failedDraws == 0 && rig.gpu.c3d.commands.most.waits == 1, "memory that was free once the chip had finished");
+  // None at all: refused and counted, not half drawn.
+  rig.front.dropCache();
+  sim::resetLinearLimit(0);
   sim::draws.clear();
   rig.front.reader.callList(l.b.data(), uint32_t(l.b.size()));
   CHECK(sim::draws.empty() && rig.gpu.c3d.failedDraws == 1, "no memory");
